@@ -221,6 +221,9 @@ Beslutninger der stadig gælder for Krog:
   3600 på WebSocket-ruten.
 - **Ingress-routing:** `/healthz` har sin egen rute (ellers svarer
   web-frontenden 404); `/v1` og `/` routes uden path-rewrites.
+- **CI-runner:** workflowet er pinnet til `ubuntu-24.04`, fordi Playwright
+  1.59.1 ikke understøtter `ubuntu26.04-x64`. `ubuntu-latest` må først tages i
+  brug igen efter en Playwright-opgradering og verificeret CI-kørsel.
 - **`TEST_API_URL` uden `/v1`** i e2e, og `BASE_URL` peger på frontenden.
 - **Simply.com DNS API:** `scripts/create-dns-record.sh` kalder
   `https://api.simply.com/2/` med HTTP Basic Auth (konto + nøgle fra `pass`).

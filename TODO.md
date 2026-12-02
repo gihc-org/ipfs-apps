@@ -179,6 +179,8 @@ ejer-nøgle blev bevaret.
       relay-kandidat
 - [ ] Kør `cargo test` (unit + integration) i CI — i dag har workflowet kun
       `api`-, `web`- og `e2e`-jobs, så cargo-testene er manuelle
+- [x] Pin GitHub Actions til `ubuntu-24.04` — Playwright 1.59.1 afviser
+      `ubuntu26.04-x64`, som `ubuntu-latest` nu peger på
 
 ## M4 — k3s deploy (test-miljø)
 
