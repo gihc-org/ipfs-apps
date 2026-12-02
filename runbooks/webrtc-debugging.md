@@ -1,77 +1,72 @@
-# WebRTC fejlfinding
+# WebRTC-fejlfinding
 
-## Arkitektur (fase 1)
+Loft bruger mesh: hver deltager har én `RTCPeerConnection` til hver af de andre
+deltagere. Serveren videresender kun signalering over WebSocket og ser aldrig
+lyd, video eller skærmindhold.
 
+## Signaleringsflow
+
+```text
+Alice                    loft-api (WS)                  Bob
+  │── join ─────────────────▶│                           │
+  │◀─ roster ────────────────│◀──────────────── join ────│
+  │── signal(to=Bob) ────────▶│── signal(from=Alice) ────▶│
+  │◀─ signal(from=Bob) ───────│◀─ signal(to=Alice) ───────│
+  └──────────── direkte medieforbindelse via ICE ────────┘
 ```
-Alice                  Server (WS)               Bob
-  │── signal(offer) ──▶│── broadcast ───────────▶│
-  │◀─────────────────── │◀── signal(answer) ──────│
-  │    [ICE-kandidater udveksles begge veje]      │
-  │                                               │
-  └──────── direkte peer-to-peer mediaforbindelse ┘
-                  (skærm-stream)
+
+Åbn DevTools → Network → WS → `/v1/ws/<loft-id>` → Messages. Kontrollér at
+`join`, `roster`, `signal` og relevante `media-state`-beskeder udveksles.
+Serveren sætter `from` og dropper signaler til ukendte deltagere.
+
+## Forbindelsen bliver aldrig etableret
+
+1. Kontrollér i WS-fanen, at begge sider sender og modtager `signal` med
+   `offer`, `answer` og `ice-candidate`.
+2. Kontrollér browserkonsollen for `NotAllowedError`,
+   `InvalidStateError` eller SDP-fejl.
+3. Kontrollér `pc.connectionState` og `pc.iceConnectionState` i DevTools.
+4. Hvis ICE bliver ved med at være `checking`, eller alle valgte
+   kandidatpar fejler, så kontrollér STUN/TURN-konfigurationen i
+   `frontend/config.js`. I k8s overskrives filen af ConfigMap'et.
+
+TURN-relay testes med:
+
+```bash
+cd e2e
+TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" \
+TURN_SECRET="$(pass turn/static-auth-secret)" \
+BASE_URL=https://loft.test.gihc.online \
+npx playwright test tests/turn.spec.ts
 ```
 
-Serveren ser kun krypterede signalerings-beskeder. Selve mediestrømmen
-går direkte mellem browserne via STUN (`stun.l.google.com:19302`,
-`stun.cloudflare.com:3478`).
+## En deltager eller et mediespor forsvinder
 
-## "Del skærm"-knappen er ikke synlig
+- `connectionState === "disconnected"` er normalt midlertidigt. Ryd ikke
+  `srcObject`, og luk ikke forbindelsen på dette tidspunkt.
+- `connectionState === "failed"` er permanent. Luk peer-forbindelsen, og
+  etabler den igen via signalering.
+- Et WebSocket-reconnect giver et nyt deltager-id. Klienten skal genopbygge
+  peer-forbindelserne ud fra den nye `roster`.
+- Ved skjult eller sort video: kontrollér `ontrack`, `srcObject` og om der
+  stadig er en aktiv sender i `pc.getSenders()`.
 
-Knappen vises kun i DM-rum med en `peer_id` i URL'en. Tjek:
+## Lokal test med to deltagere
 
-1. Er URL'en korrekt? Skal indeholde `is_dm=true&peer_id=<uuid>`
-2. Er `userId` gemt i `localStorage`? Åbn DevTools → Application →
-   Local Storage → tjek at `userId` er sat (sættes ved login via rooms.html)
-3. Prøv at gå tilbage til rooms.html og ind i DM-rummet igen
+1. Start backenden på port 8081 og åbn `frontend/loft.html` i en browser.
+2. Opret et loft i fane 1.
+3. Åbn det delte link i et inkognitovindue eller en anden browserprofil.
+4. Join med et andet navn, og tænd først mikrofonen eksplicit. Loft starter
+   altid muted.
+5. Test lyd, video og skærmdeling fra begge sider.
 
-## Forbindelsen oprettes aldrig (ingen stream hos modtager)
-
-**Tjek WebSocket-signalering:**
-
-Åbn DevTools → Network → WS → find `/ws/<room_id>` → Messages-fanen.
-Bekræft at offer, answer og ICE-kandidater udveksles.
-
-**Tjek browser-konsollen for fejl:**
-
-Typiske fejl:
-- `NotAllowedError` — brugeren afslog skærmdelingstilladelse
-- `InvalidStateError` — `RTCPeerConnection` er i forkert tilstand (prøv reload)
-- `Failed to set remote description` — SDP-format uoverensstemmelse
-
-**STUN fejler (symmetrisk NAT):**
-
-Hvis begge parter er bag restriktive firewalls, kan den direkte
-peer-forbindelse ikke oprettes. Tegn:
-- ICE-kandidater udveksles i WS (ses i Network-fanen)
-- Men `pc.connectionState` forbliver `"checking"` og går aldrig til `"connected"`
-
-Løsning: tilføj en TURN-server (se ADR-0016, fase 2).
-
-## Stream stopper uventet
-
-- Brugeren har lukket browser-fanen med skærmdelings-indikatoren
-- WS-forbindelsen er tabt og genoprettet (siden reconnecter automatisk
-  men WebRTC-forbindelsen lukkes ved WS-disconnect)
-- `pc.connectionState` skiftede til `"disconnected"` eller `"failed"`
-
-Løsning: klik "Del skærm" igen for at starte en ny session.
-
-## Lokal test med to browserfaner
-
-1. Log ind som bruger A i fane 1
-2. Log ind som bruger B i fane 2 (brug privat/inkognito-tilstand)
-3. Opret et DM-rum mellem A og B fra rooms.html i begge faner
-4. Åbn DM-rummet i begge faner — "Del skærm"-knappen vises
-5. Klik "Del skærm" i fane 1, vælg en fane eller et vindue
-6. Stream vises i fane 2 inden for få sekunder
+Brug headset under lydtesten for at undgå akustisk feedback.
 
 ## Backend-validering
 
-Signal-beskeder valideres af backenden:
-- `target` skal være en gyldig UUID — ugyldige targets droppes lydløst
-- `from` sættes af serveren til den autentificerede brugers UUID —
-  klienten kan ikke forfalske afsender
-
-Integrationstests dækker disse tilfælde: `signal_forwarded_with_server_stamped_from`,
-`signal_with_invalid_target_is_dropped`, `signal_is_not_persisted_to_database`.
+- `join` skal sendes som første brugbare besked og accepteres kun én gang pr.
+  WebSocket-forbindelse.
+- `signal.to` skal pege på en kendt deltager; ukendte modtagere droppes.
+- `from` sættes af serveren og kan ikke forfalskes af klienten.
+- `media-state` og ukendte meddelelser relayes kun til joinede deltagere.
+- Ingen signaler eller mediadata gemmes i databasen.

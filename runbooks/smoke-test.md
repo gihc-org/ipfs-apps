@@ -75,7 +75,7 @@ sat, og at `websockets`-versionen lokalt ikke er ændret.
 
 **Trin 5 fejler med "uventet signal-besked":** serveren videresender signaler
 til ukendte modtagere — det er en regressionsfejl i
-`chat/src/routes/lofts.rs`, ikke et miljøproblem.
+`loft/src/routes/lofts.rs`, ikke et miljøproblem.
 
 **Trin 9 fejler:** `kubectl exec` kunne ikke køre `psql` (forkert
 namespace/pod-navn) eller loftet blev ikke slettet. Kør

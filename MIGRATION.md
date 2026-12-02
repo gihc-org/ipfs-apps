@@ -1,11 +1,10 @@
 # Migration af chat til k3s + refokus til Loft — plan
 
-Status: 2026-09-16 · M0–M4 er gennemført, grenen er merget til `trunk`, og
+Status: 2026-09-16 · M0–M5 er gennemført, grenen er merget til `trunk`, og
 prod-deployet af `loft.gihc.online` er **gennemført** (namespace `loft-prod`,
 pinnet SHA-tag `d082905…`, betroet cert samt grøn smoke-test og e2e i begge
-browsere). Tilbage er Android-lydrouting for talende brugere og M5-oprydningen.
-Beslutningerne nedenfor er fra 2026-09-09, og historik-afsnittet er tilføjet
-2026-09-11.
+browsere). Tilbage er Android-lydrouting for talende brugere. Beslutningerne
+nedenfor er fra 2026-09-09, og historik-afsnittet er tilføjet 2026-09-11.
 
 Dette dokument afløser den tidligere k3s-plan (2026-08-01) og er skrevet sammen
 med beslutningen om at fokusere projektet: chat-appen bliver **Loft** — WebRTC
@@ -45,7 +44,7 @@ Forudsætninger og platform-tilstand står i `../infra/MIGRATION.md` — vigtigs
    `turn.gihc.online` i `~/projects/infra` (ADR 0003, namespace `coturn`,
    firewall TCP+UDP 3478 og UDP 49152–49200).
 6. **Postgres:** én lille instans pr. miljø-namespace — kun `lofts`-tabellen
-   (id, navn, created_at, last_active). Deltagere, presence og signalering er
+   (id, navn, created_at, last_active). Deltagere og signalering er
    in-memory → præcis 1 replica.
 7. **Secrets:** `postgres-password` + `database-url` i `pass` → secret
    `loft-secrets`. `TURN_SECRET` er reelt offentlig (HMAC-baserede credentials
@@ -115,13 +114,12 @@ Konsekvenser for M4:
 
 ## Trin-for-trin
 
-0. **Dokumentation (denne gren):** TODO.md + MIGRATION.md omskrevet,
-   ADR-drafts 0027/0028 (siden accepteret og flyttet til `~/projects/adrs/`),
-   `k8s/test`-skelet, GitHub Actions-workflow,
-   DNS-script og frontend-Dockerfile. Intet deployet endnu.
+0. **Dokumentation:** TODO.md + MIGRATION.md omskrevet, ADR 0027/0028
+   accepteret og flyttet til `~/projects/adrs/`, `k8s/test`-skelet, GitHub
+   Actions-workflow, DNS-script og frontend-Dockerfile.
 1. **Backend (Loft-kerne):** migration `lofts`; `POST /v1/lofts`
    (rate-limited) og `GET /v1/lofts/:id`; WS `/v1/ws/:loft_id` med
-   `join`/`leave`/`roster`/`presence`/`signal`; `/healthz`; TTL-oprydning.
+   `join`/`leave`/`roster`/`signal`/`media-state`; `/healthz`; TTL-oprydning.
    Fjern auth-, room-, DM- og file-stier fra routeren i takt med at WS'eren er
    omskrevet. Dockerfile: non-root + read-only fs (CIS-punkter i TODO).
 2. **Frontend (Loft-UI):** ny `loft.html` (opret/deltag via link, navn,
@@ -140,8 +138,7 @@ Konsekvenser for M4:
    `caddy/`, `.woodpecker.yaml`, kubo/DNSLink-rester og døde DNS-records
    (`api.gihc.online`, `chat.apps.gihc.online`, `beta.*`, `test.*`) er væk, og
    `chat/` hedder nu `loft/` (også krate/binær). `runbooks/` og `AGENTS.md` er
-   opdateret. Tilbage: ADR-index — drafts 0027/0028 skal flyttes til
-   `~/projects/adrs/` efter accept.
+   opdateret, og ADR 0027/0028 er flyttet til `~/projects/adrs/`.
 
 ## Tekniske noter / gotchas
 
@@ -172,7 +169,8 @@ Konsekvenser for M4:
   `Permissions-Policy` (kamera/mikrofon = self) sættes i app-laget — nginx-conf
   for web, Axum-layer for API — fordi ingress' `configuration-snippet` er slået
   fra som standard.
-- **1 replica:** in-memory lofts/presence gør flere replicas meningsløse.
+- **1 replica:** in-memory rums- og deltagertilstand gør flere replicas
+  meningsløse.
   `Recreate`-strategi bruges ved deploy (postgres-PVC + korte nedtider).
   Rolling updates dropper WS-forbindelser — frontend auto-reconnect dækker det.
 - **Databasemigrationer** kører embedded ved app-start (`sqlx::migrate!`) —

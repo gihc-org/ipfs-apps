@@ -64,7 +64,7 @@ Browser (loft.gihc.online — frontend, /v1 og WS på samme origin)
     │
     └── ingress-nginx ──► loft-api (Axum, Rust) ──► PostgreSQL (kun lofts-tabellen)
                               │
-                              └── in-memory deltagere/presence → præcis 1 replica
+                              └── in-memory deltagere/signaler → præcis 1 replica
 
 Browser ◄──── WebRTC mesh (lyd/video/skærm, P2P) ────► Browser
     └── turn.gihc.online (platformens delte coturn, se ~/projects/infra ADR 0003)

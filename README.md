@@ -4,13 +4,12 @@ WebRTC link-rum — opret et loft, del linket over Matrix, XMPP eller mail, og
 lad andre joine med lyd, video og skærmdeling. Ingen konti, ingen app-install:
 linket er adgangsnøglen, og deltageren vælger selv et navn.
 
-> Status: under refokusering fra en generel chat-app til Loft samt migrering
-> fra Caddy + Docker Compose til k3s. M0–M4 er færdige: backend, frontend,
-> Playwright-e2e og k3s-testmiljøet `loft.test.gihc.online`, som er accepteret
-> i hånden. **Prod er deployet** 2026-09-16: `loft.gihc.online` kører
-> CI-image `d082905…` med betroet Let's Encrypt-cert og gennemført smoke-test
-> samt e2e i Chromium og Firefox. M5-oprydningen er gennemført, og ADR 0027 og
-> 0028 er accepteret i `~/projects/adrs/`. Tilbage er Android-lydrouting for
+> Status: Loft er færdigmigreret fra chat-appen og Caddy + Docker Compose til
+> k3s. M0–M5 er gennemført: backend, frontend, Playwright-e2e,
+> testmiljøet `loft.test.gihc.online` og produktionsmiljøet `loft.gihc.online`.
+> Prod kører CI-image `d082905…` med betroet Let's Encrypt-cert og er
+> verificeret med smoke-test samt e2e i Chromium og Firefox. ADR 0027 og 0028
+> er accepteret i `~/projects/adrs/`. Tilbage er Android-lydrouting for
 > **talende** brugere. Se [MIGRATION.md](MIGRATION.md), [TODO.md](TODO.md) og
 > [runbooks/loft-deploy.md](runbooks/loft-deploy.md).
 
@@ -25,7 +24,7 @@ linket er adgangsnøglen, og deltageren vælger selv et navn.
   ingen protokol-integration i MVP; `navigator.share`, copy-link og QR dækker
   deling.
 - **Minimal data:** databasen gemmer kun lofts (navn + tidsstempler).
-  Deltagere, presence og signalering lever i hukommelsen → præcis 1 replica.
+  Deltagere og signalering lever i hukommelsen → præcis 1 replica.
 
 ## Arkitektur
 

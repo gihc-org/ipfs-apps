@@ -129,7 +129,7 @@ Kopér blokken herunder som første besked til agenten:
 - [x] `POST /v1/lofts` — opret link-rum, returnér `{ id, url }`
 - [x] `GET /v1/lofts/:id` — findes rummet? (til link-åbning)
 - [x] WS `/v1/ws/:loft_id` — gæste-join med navn; `join`/`leave`/`roster`/
-      `presence`/`signal`; serveren sætter `from` på signaler
+      `signal`/`media-state`; serveren sætter `from` på signaler
 - [x] `/healthz`-endpoint + k8s-probes
 - [x] TTL-oprydning af inaktive lofts (baggrundsjob, LOFT_TTL_HOURS)
 - [x] Rate limiting på loft-oprettelse (tower_governor, XFF-baseret)
@@ -148,8 +148,9 @@ Kopér blokken herunder som første besked til agenten:
 - [x] Invite: copy-link + `navigator.share` (QR udskudt — kræver ekstern lib)
 - [x] Luk loft (ejer-nøgle via `DELETE /v1/lofts/:id` + `closed`-broadcast)
 - [ ] Link-preview: beslut backend-rendret `/h/:id` vs. generiske og-tags
-- [x] Deltager-UI opdateres i realtid via roster/presence-beskeder
-- [ ] Nye sider afløser index/rooms/chat.html (slet når e2e er grøn)
+- [x] Deltager-UI opdateres i realtid via roster samt `join`/`leave` og
+      `media-state`
+- [x] Nye sider afløser index/rooms/chat.html; de gamle sider er slettet
 
 ## M3 — Tests + CI
 
@@ -281,10 +282,11 @@ Følger [runbooks/loft-deploy.md](runbooks/loft-deploy.md) under "Prod-deploy".
 
 ## Sikkerhed (videreført fra chat)
 
-- [ ] Rate limiting på loft-oprettelse og WS-håndtryk
+- [x] Rate limiting på loft-oprettelse
+- [ ] Rate limiting på WS-håndtryk
 - [ ] Capability-link er tilfældig UUID; verificér at ingress-logs ikke
       logger query/fragment med hvis tokens indføres
-- [ ] Link-expiry/revocation (TTL på lofts)
+- [x] Link-expiry/revocation: TTL-oprydning og lukning med ejer-nøgle
 - [ ] Udsted TURN-credentials i API'et (fx `GET /v1/ice`) med kort TTL, så
       `TURN_SECRET` ikke længere ligger i frontendens `config.js` — HMAC'en
       hører hjemme server-side
@@ -295,7 +297,8 @@ Følger [runbooks/loft-deploy.md](runbooks/loft-deploy.md) under "Prod-deploy".
       scraper i clusteret (infra-opgave)
 - [ ] CSP: `default-src 'self'`, kamera/mikrofon via `Permissions-Policy`,
       ingen tredjeparts-scripts (Turnstile udgår)
-- [ ] Containerhærdning: non-root, read-only fs, `no-new-privileges`
+- [x] Containerhærdning: non-root, read-only fs og droppede capabilities for
+      API og web; `no-new-privileges` er sat på platformens coturn
 - [ ] `trivy image` mod byggede images + `cargo audit` i CI
 - [ ] OWASP ZAP passiv baseline mod `loft.test.gihc.online`
 
@@ -506,11 +509,12 @@ Testplan på telefonen (samme earplugs hele vejen):
    laptop som den anden part.)
 2. Samme kontrol i **Chrome** på telefonen (hvis installeret) for at se om det er
    Firefox-specifikt.
-3. **Ren telefon-test uden deploy:** spil musik i earpluggene (fx en podcast),
-   åbn `https://loft.test.gihc.online` på telefonen og deltag i et loft —
-   mikrofonen starter automatisk. Holder musikken op eller skifter profil, når
-   capture starter? Det viser om Android skifter audio-mode (`MODE_IN_COMMUNICATION`,
-   SCO/HFP) alene på grund af mikrofonen, uafhængigt af om der er andre deltagere.
+3. **Ren telefon-test:** spil musik i earpluggene (fx en podcast), åbn
+   `https://loft.test.gihc.online` på telefonen og deltag i et loft. Loft starter
+   mikrofon slukket; tænd den derefter eksplicit. Holder musikken op eller
+   skifter profil, når capture starter? Det viser om Android skifter audio-mode
+   (`MODE_IN_COMMUNICATION`, SCO/HFP) alene på grund af mikrofonen, uafhængigt af
+   om der er andre deltagere.
 4. `audio-debug.html`: kør tonen og skift output-enhed. Kommer der enheder i
    listen, og virker skiftet?
 5. Mens tonen kører: sluk mikrofonen (mute) og derefter frigiv den helt. Skifter

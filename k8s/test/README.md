@@ -8,7 +8,7 @@ trinnene uden for repoet (DNS, secret, SSH-tunnel) kræver brugerens adgang.
 namespace.yaml          loft-test
 configmap.yaml          loft-config: config.js pr. miljø (TURN peger på platformen)
 deployment-postgres.yaml + pvc + service
-deployment-api.yaml     1 replica (in-memory presence), read-only rootfs, uid 10001
+deployment-api.yaml     1 replica (in-memory deltagertilstand), read-only rootfs, uid 10001
 deployment-web.yaml     nginx + config.js mountet fra ConfigMap
 ingress.yaml            /healthz + /v1 → api, / → web, WS-timeouts 3600
 ```

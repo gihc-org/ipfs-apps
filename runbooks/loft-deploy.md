@@ -104,7 +104,7 @@ kubectl -n loft-test get pods,svc,ingress
 ```
 
 `loft-postgres` bruger `Recreate` (PVC), og API'et kører med én replica fordi
-presence/lofts-kanaler er in-memory — rolling updates ville droppe
+deltagere og rums-kanaler er in-memory — rolling updates ville droppe
 WebSocket-forbindelser. TURN-pod'en er flyttet til platformen (se trin 2).
 
 Migrationer kører automatisk i API'et ved start (`sqlx::migrate!`), så der er
