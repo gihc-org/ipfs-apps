@@ -18,9 +18,8 @@ spec:
     spec:
       containers:
         - name: krog-api
-          # Placeholder: erstat med det immutable SHA-tag som CI bygger efter
-          # merge. Prod må ikke deployes med denne placeholder.
-          image: ghcr.io/gihc-org/krog:krog-rebrand-pending
+          # Immutable SHA-tag fra den grønne CI-kørsel på trunk.
+          image: ghcr.io/gihc-org/krog:b7de575ddc88c1d3cff736d8b7573e6233b2510f
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

@@ -15,8 +15,8 @@ brugeren før de køres.
 ## Cutover og dataflytning
 
 1. Merge rebrand-branchen, og lad CI bygge `ghcr.io/gihc-org/krog{,-web}`.
-2. Erstat `krog-rebrand-pending` med det immutable SHA-tag i
-   `k8s/prod/deployment-api.yaml` og `deployment-web.yaml`.
+2. Verificér det immutable SHA-tag i `k8s/prod/deployment-api.yaml` og
+   `deployment-web.yaml`. Rebrand-deployet er pinnet til `b7de575ddc88…`.
 3. Test den fulde kæde i `krog-test`, før prod oprettes.
 4. Bevar Loft-proddata ved at tage et dump, mens gamle `loft-api` er stoppet:
 
@@ -51,9 +51,9 @@ brugeren før de køres.
    gamle Loft-miljø stadig er tilgængeligt som rollback.
 8. Først derefter skiftes delte links, og de gamle Loft-ressourcer nedtages.
 
-Testmiljøet kan oprettes uden datakopi. Prod må ikke apply'es med
-`krog-rebrand-pending`, og cutoveren er ikke færdig, før smoke-test og e2e er
-grønne på `krog.gihc.online`. Hvis Krog ikke består verifikationen, startes
+Testmiljøet kan oprettes uden datakopi. Cutoveren er ikke færdig, før
+smoke-test og e2e er grønne på `krog.gihc.online`. Hvis Krog ikke består
+verifikationen, startes
 Loft igen med `kubectl -n loft-prod scale deploy/loft-api --replicas=1`.
 
 ## 0. Forudsætninger

@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: krog-web
-          # Samme placeholder og SHA-tag som API'et — se deployment-api.yaml.
-          image: ghcr.io/gihc-org/krog-web:krog-rebrand-pending
+          # Samme SHA-tag som API'et — se deployment-api.yaml.
+          image: ghcr.io/gihc-org/krog-web:b7de575ddc88c1d3cff736d8b7573e6233b2510f
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80

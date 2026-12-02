@@ -89,6 +89,7 @@ Kopér blokken herunder som første besked til agenten:
 - [x] Bevar eksisterende data med en database-migration, når navnet skiftes.
 - [x] Kør unit-, integrations- og frontendverifikation.
 - [x] Dokumentér den eksterne cutover til nye domæner, images og namespaces.
+- [x] Pin Krog-prod til den grønne CI-SHA `b7de575ddc88…`.
 
 Verifikation 2026-12-02: 4/4 unit, 14/14 integration, 10 passed / 2 skipped
 i Chromium og 9 passed / 2 skipped + kompatibilitetstesten i Firefox.

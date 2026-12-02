@@ -31,6 +31,8 @@ Repoet og koden bruger nu navnet Krog: WebRTC-link-rum med gæsteadgang.
 Migreringen fra chat til k3s (M0–M5) blev gennemført under Loft-navnet.
 Loft-miljøerne på `loft.test.gihc.online` og `loft.gihc.online` er fortsat de
 kørende miljøer, indtil Krog-cutover er gennemført efter merge og CI-build.
+Krog-prod-manifesterne er pinnet til `b7de575ddc88…`, som er bygget af den
+grønne CI-kørsel på `trunk`.
 ADR 0027 og 0028 er accepteret i `~/projects/adrs/` og beholder deres `loft`
 i filnavnene, indtil ADR-repoet omdøbes eksternt. Tilbage er cutover og
 Android-lyd for **talende** brugere (kendt platformsegenskab, se

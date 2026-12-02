@@ -23,9 +23,10 @@ egen coturn i prod-manifesterne — én instans pr. node er hele pointen.
 ## Før deploy
 
 1. Merge branchen, og lad CI bygge Krog-images.
-2. Erstat placeholderen `krog-rebrand-pending` i `deployment-api.yaml` og
-   `deployment-web.yaml` med det immutable SHA-tag fra CI (`curl -s
+2. Verificér at SHA'en i `deployment-api.yaml` og `deployment-web.yaml` findes
+   som image-tag i CI (`curl -s
    https://ghcr.io/v2/gihc-org/krog/tags/list` med et anonymt token).
+   Manifesterne er pinnet til `b7de575ddc88…`.
 3. Opret DNS-recorden: `bash scripts/create-dns-record.sh krog`
    (`A krog.gihc.online` → 65.109.233.92).
 4. Opret `krog-secrets` i `krog-prod` med en **egen** postgres-adgangskode
@@ -42,7 +43,8 @@ egen coturn i prod-manifesterne — én instans pr. node er hele pointen.
 | Trin | Status |
 |---|---|
 | Krog-manifester | Forberedt i repoet |
-| Krog-images | Bygges først af CI efter merge |
+| Krog-images | Bygget af grøn CI-kørsel `46981071360` |
+| Prod-image-pin | `b7de575ddc88…` |
 | Krog-DNS og secret | Ikke oprettet |
 | Krog-datakopi | Ikke gennemført |
 | Cutover og verifikation | Ikke gennemført |
