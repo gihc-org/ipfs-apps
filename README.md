@@ -4,14 +4,15 @@ WebRTC link-rum — opret en krog, del linket over Matrix, XMPP eller mail, og
 lad andre joine med lyd, video og skærmdeling. Ingen konti, ingen app-install:
 linket er adgangsnøglen, og deltageren vælger selv et navn.
 
-> Status: navneskiftet fra Loft til Krog er gennemført i repoet. De eksisterende
-> Loft-miljøer på `loft.test.gihc.online` og `loft.gihc.online` er fortsat dem,
-> der kører, indtil cutover er gennemført efter merge og CI-build. M0–M5 blev
-> gennemført under Loft-navnet. ADR 0027 og 0028 er accepteret i
-> `~/projects/adrs/` og beholder deres oprindelige filnavne indtil ADR-repoet
-> omdøbes. Tilbage er den eksterne Krog-cutover og Android-lydrouting for
-> **talende** brugere. Se [MIGRATION.md](MIGRATION.md), [TODO.md](TODO.md) og
-> [runbooks/krog-deploy.md](runbooks/krog-deploy.md).
+> Status: Krog er deployeret i både test og prod den 2. december 2026.
+> `krog.test.gihc.online` og `krog.gihc.online` er de kanoniske domæner;
+> `loft.test.gihc.online` og `loft.gihc.online` er kompatibilitetsaliaser, så
+> gamle links bevarer krog-id og query-streng. Proddata blev kopieret, og
+> migration 0008 omdøbte tabellen til `kroge`. M0–M5 blev gennemført under
+> Loft-navnet. ADR 0027 og 0028 er accepteret i `~/projects/adrs/` og beholder
+> deres oprindelige filnavne indtil ADR-repoet omdøbes. Tilbage er
+> Android-lydrouting for **talende** brugere. Se [MIGRATION.md](MIGRATION.md),
+> [TODO.md](TODO.md) og [runbooks/krog-deploy.md](runbooks/krog-deploy.md).
 
 ## Koncept
 
@@ -242,13 +243,14 @@ Planen står i [MIGRATION.md](MIGRATION.md). Kort fortalt:
 - Domæner: `krog.test.gihc.online` (test), `krog.gihc.online` (prod) — ét
   origin pr. miljø, så CORS/CSP-par-koblingen udgår.
 - Images: `ghcr.io/gihc-org/krog` (API) og `ghcr.io/gihc-org/krog-web`
-  (frontend), bygges af GitHub Actions med SHA-tags når branchen er merget.
+  (frontend), bygget af GitHub Actions med SHA-tags.
 - Manifester: [k8s/test/](k8s/test/README.md) — namespace `krog-test`, postgres
-  + PVC, api/web og ingress med WS-timeouts. TURN ligger i platformen
-  (`~/projects/infra`, namespace `coturn`).
-- Prod-manifester: [k8s/prod/](k8s/prod/README.md) — forberedt til namespace
-  `krog-prod`. Image-taggen skal erstattes med et immutabelt Krog-SHA fra CI
-  under cutover. Det eksisterende Loft-prodmiljø kører fortsat `d082905…`.
+  + PVC, api/web og ingress med WS-timeouts. `loft.test.gihc.online` er et
+  kompatibilitetsalias. TURN ligger i platformen (`~/projects/infra`, namespace
+  `coturn`).
+- Prod-manifester: [k8s/prod/](k8s/prod/README.md) — deployeret til namespace
+  `krog-prod` og pinnet til CI-SHA `b7de575ddc88…`. `loft.gihc.online` er et
+  kompatibilitetsalias på samme ingress.
 - Trin-for-trin: [runbooks/krog-deploy.md](runbooks/krog-deploy.md) — DNS,
   secret, apply, cert (staging → prod), smoke-test, rollback.
 - Secrets: `pass` → `kubectl create secret krog-secrets` (ingen hemmeligheder
@@ -291,9 +293,12 @@ Se [TODO.md](TODO.md):
 - **M5 (færdig 2026-09-16 under Loft):** compose-/ansible-/caddy-/IPFS-rester
   slettet, `chat/` omdøbt til `loft/`, runbooks/`AGENTS.md` opdateret, og ADR
   0027/0028 flyttet til `~/projects/adrs/`
-- **Krog-rebrand (kode færdig):** krate, binær, frontend, API-ruter, tabeller,
-  images og k3s-navne bruger Krog. Ekstern DNS-, secret- og deploy-cutover
-  mangler.
+- **Krog-rebrand (færdig):** krate, binær, frontend, API-ruter, tabeller,
+  images og k3s-navne bruger Krog.
+- **Krog-cutover (færdig 2026-12-02):** test og prod er deployeret med
+  `letsencrypt-prod`, proddata er bevaret, og begge gamle domæner fungerer som
+  aliaser. Gamle Loft-workloads er stoppet, men PVC’er og namespaces er
+  beholdt til rollback.
 - **Åbent:** lyd-routing for **talende** brugere på Android — lyttere er dækket
   af "join muted" og capture-frigivelse, mens en talende bruger får modpartens
   lyd i telefonens højttaler. Se

@@ -1,10 +1,12 @@
 # Migration af chat til k3s og Loft til Krog — plan
 
-Status: 2026-12-02 · Navneskiftet fra Loft til Krog er gennemført i repoet.
-Loft-test og -prod på `loft.test.gihc.online` og `loft.gihc.online` kører
-fortsat uændret, indtil Krog-cutover er gennemført. Cutoveren kræver merge til
-`trunk`, CI-images, nye DNS-records, secrets, namespaces og en kontrolleret
-datakopiering. Android-lydrouting for talende brugere er fortsat åben.
+Status: 2026-12-02 · Navneskiftet og cutoveren fra Loft til Krog er gennemført.
+Krog kører i `krog-test` og `krog-prod` med `letsencrypt-prod`, og prod er
+pinnet til CI-SHA `b7de575ddc88…`. Loft-proddata blev kopieret før API-start,
+og migration 0008 omdøbte tabellen til `kroge`. De gamle domæner fungerer som
+kompatibilitetsaliaser. Gamle Loft-workloads er skaleret til 0, mens namespaces
+og PVC’er er beholdt til rollback. Android-lydrouting for talende brugere er
+fortsat åben.
 Beslutningerne nedenfor er fra 2026-09-09, og historik-afsnittet er tilføjet
 2026-09-11.
 
@@ -67,7 +69,7 @@ Forudsætninger og platform-tilstand står i `../infra/MIGRATION.md` — vigtigs
 | API-image | `ghcr.io/gihc-org/krog` |
 | Web-image | `ghcr.io/gihc-org/krog-web` |
 | Namespace (test) | `krog-test` |
-| Manifester | `k8s/test/` (prod: `k8s/prod/`, forberedt men ikke deployet) |
+| Manifester | `k8s/test/` og `k8s/prod/`, deployeret til `krog-test`/`krog-prod` |
 | DNS-script | `scripts/create-dns-record.sh` |
 
 ## Navneskift fra Loft til Krog (2026-12-02)
@@ -80,7 +82,8 @@ Forudsætninger og platform-tilstand står i `../infra/MIGRATION.md` — vigtigs
 - `frontend/loft.html` er en kompatibilitetsredirect til `krog.html`, og
   frontendens localStorage-nøgler migreres fra `loft.*` til `krog.*`.
 - K8s-manifesterne peger på `krog-test`/`krog-prod` og Krog-images. De er ikke
-  anvendt på clusteret endnu.
+  længere kun forberedt: begge miljøer er deployeret, og ingresserne betjener
+  også de gamle Loft-domæner.
 
 ## Historisk: sådan deployede vi før GHCR (Caddy + compose)
 

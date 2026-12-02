@@ -1,9 +1,9 @@
-# k8s/prod — Krog produktionsmiljø (forberedt)
+# k8s/prod — Krog produktionsmiljø
 
 Spejling af [k8s/test/](../test/README.md) for `krog.gihc.online` i namespace
-`krog-prod`. **Ikke deployet endnu.** Det eksisterende Loft-prodmiljø på
-`loft.gihc.online` kører fortsat CI-SHA'en `d082905…` og skal først afløses
-efter en kontrolleret cutover. Trin-for-trin står i
+`krog-prod`. **Deployet 2026-12-02** og pinnet til CI-SHA'en
+`b7de575ddc88…`. Loft-proddata blev kopieret før API-start, og
+`loft.gihc.online` er nu et kompatibilitetsalias. Trin-for-trin står i
 [runbooks/krog-deploy.md](../../runbooks/krog-deploy.md) under "Prod-deploy".
 
 Forskelle fra test:
@@ -11,6 +11,7 @@ Forskelle fra test:
 | | test | prod |
 |---|---|---|
 | Host | `krog.test.gihc.online` | `krog.gihc.online` |
+| Legacy-alias | — | `loft.gihc.online` |
 | Namespace | `krog-test` | `krog-prod` |
 | TLS-secret | `krog-test-gihc-online-tls` | `krog-gihc-online-tls` |
 | Image-tag | `:latest` (Always) | immutabelt SHA-tag (IfNotPresent) |
@@ -20,38 +21,34 @@ TURN er fælles for begge miljøer: begge `config.js` peger på
 (`pass turn/static-auth-secret`, ADR 0003 i `~/projects/infra`). Der er ingen
 egen coturn i prod-manifesterne — én instans pr. node er hele pointen.
 
-## Før deploy
+Prod-ingressen betjener også `loft.gihc.online` som kompatibilitetsalias.
+Frontenden bruger `location.origin`, og `loft.html` redirecter til
+`krog.html`, så gamle links bevarer krog-id og query-streng.
 
-1. Merge branchen, og lad CI bygge Krog-images.
-2. Verificér at SHA'en i `deployment-api.yaml` og `deployment-web.yaml` findes
-   som image-tag i CI (`curl -s
-   https://ghcr.io/v2/gihc-org/krog/tags/list` med et anonymt token).
-   Manifesterne er pinnet til `b7de575ddc88…`.
-3. Opret DNS-recorden: `bash scripts/create-dns-record.sh krog`
-   (`A krog.gihc.online` → 65.109.233.92).
-4. Opret `krog-secrets` i `krog-prod` med en **egen** postgres-adgangskode
-   (`pass insert krog/prod-postgres-password`; prod må ikke dele
-   database-credentials med test).
-5. `configmap.yaml` peger allerede på platformens TURN. Hvis platformens
-   secret er roteret, skal `TURN_SECRET` opdateres her:
-   `~/projects/infra/scripts/turn-config.sh --config-js`.
-6. Kopiér eksisterende Loft-data efter proceduren i runbooken, før API'et
-   starter mod den nye database.
+## Cutover-kontroller
+
+1. Krog-images `b7de575ddc88…` er verificeret i GHCR.
+2. Den oprindelige Loft-proddatabase havde én række og migration 0007.
+3. Dumpet blev genskabt i `krog-postgres`; API-start kørte migration 0008.
+4. `krog.gihc.online` og `loft.gihc.online` bruger samme ingress og
+   `letsencrypt-prod`.
+5. Gamle Loft-workloads er skaleret til 0 med bevarede PVC’er.
 
 ## Status
 
 | Trin | Status |
 |---|---|
-| Krog-manifester | Forberedt i repoet |
+| Krog-manifester | Deployeret |
 | Krog-images | Bygget af grøn CI-kørsel `46981071360` |
 | Prod-image-pin | `b7de575ddc88…` |
-| Krog-DNS og secret | Ikke oprettet |
-| Krog-datakopi | Ikke gennemført |
-| Cutover og verifikation | Ikke gennemført |
+| Krog-DNS og secret | Oprettet |
+| Krog-datakopi | 1 række bevaret; migration 0008 kørt |
+| Certifikat | `letsencrypt-prod`, gyldigt til 2027-03-02 |
+| Smoke-test | 19/19 på både Krog- og legacy-domænet |
+| e2e | 12/12 i Chromium og Firefox, inklusive TURN |
 
-Det kørende Loft-prodmiljø er uændret. Rollback under cutover er at lade
-`loft.gihc.online` og namespace `loft-prod` være aktive, indtil Krog er
-verificeret.
+Det gamle `loft-prod`-namespace og dets PVC er bevaret som rollback. Alle
+`loft-*`-deployments i test og prod er skaleret til 0.
 
 ## Apply
 

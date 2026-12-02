@@ -14,8 +14,8 @@ genbruges.
 Kopér blokken herunder som første besked til agenten:
 
 > Fortsæt arbejdet på **Krog**. M0–M5 blev færdiggjort under Loft-navnet, og
-> Loft-test/-prod er fortsat de kørende miljøer, indtil Krog-cutover er
-> gennemført. Start en **frisk session** frem for at genoptage en gammel: de tidligere
+> Krog er nu deployeret i test og prod. Start en **frisk session** frem for at
+> genoptage en gammel: de tidligere
 > sessioner er meget tunge (én sendte ~286.000 tokens pr. request og ramte
 > "idle timeout waiting for SSE"), og alt nødvendigt står i filerne herunder.
 >
@@ -34,11 +34,11 @@ Kopér blokken herunder som første besked til agenten:
 > - Frontend: `frontend/krog.html` + `frontend/rtc.js` (mesh, perfect
 >   negotiation, join muted) og `frontend/audio-debug.html` til
 >   telefon-diagnostik. `index.html` redirecter til krog.html.
-> - Krog-manifester: `k8s/test/` og `k8s/prod/` peger på nye namespaces og
->   images, men er ikke anvendt. Prod-image-taggen er en bevidst placeholder,
->   indtil CI har bygget efter merge.
-> - Kørende miljøer: `loft.test.gihc.online` og `loft.gihc.online`, namespace
->   `loft-test`/`loft-prod`, pinnet CI-SHA `d082905…`.
+> - Krog-manifester: deployeret i `krog-test` og `krog-prod`. Prod er pinnet
+>   til CI-SHA `b7de575ddc88…`.
+> - Legacy-aliaser: `loft.test.gihc.online` og `loft.gihc.online` betjener
+>   samme Krog-frontend/API. Gamle `/loft.html?id=…`-links bevarer query og
+>   redirecter til `krog.html`.
 > - TURN er flyttet til platformen: `turn.gihc.online` (namespace `coturn` i
 >   `~/projects/infra`, ADR 0003), hærdet og med `--denied-peer-ip` + kvoter.
 >   Appen har ingen egen coturn længere — `config.js` peger på den fælles
@@ -49,8 +49,8 @@ Kopér blokken herunder som første besked til agenten:
 >   `TURN_URL` og er derfor de eneste der springes over som standard.
 >
 > M5-oprydningen og ADR-arbejdet blev færdiggjort under Loft-navnet, og
-> Krog-rebrandet er gennemført i repoet herefter. De eksterne ADR-filnavne,
-> DNS-records, secrets og k3s-ressourcer omdøbes først ved cutover.
+> Krog-rebrandet og cutoveren er gennemført herefter. De eksterne
+> ADR-filnavne omdøbes separat.
 >
 > Næste opgave (kræver brugerens telefon):
 > 1. Kør **"Telefon-test af Android-lyd"** i `TODO.md`: baseline i Firefox
@@ -90,11 +90,17 @@ Kopér blokken herunder som første besked til agenten:
 - [x] Kør unit-, integrations- og frontendverifikation.
 - [x] Dokumentér den eksterne cutover til nye domæner, images og namespaces.
 - [x] Pin Krog-prod til den grønne CI-SHA `b7de575ddc88…`.
+- [x] Deploy `krog-test` og `krog-prod` med `letsencrypt-prod`.
+- [x] Kopiér Loft-proddata og kør migration 0008 uden datatab.
+- [x] Gør `loft.test`/`loft` til kompatibilitetsaliaser for Krog.
+- [x] Nedskalér gamle Loft-workloads og behold PVC’er/namespaces til rollback.
 
-Verifikation 2026-12-02: 4/4 unit, 14/14 integration, 10 passed / 2 skipped
-i Chromium og 9 passed / 2 skipped + kompatibilitetstesten i Firefox.
-Datamigreringen blev testet separat med en eksisterende række og både navn og
-ejer-nøgle blev bevaret.
+Verifikation 2026-12-02: 4/4 unit og 14/14 integration. Krog-test bestod
+11/11 i Chromium med 2 TURN-tests skipped; Firefox-suiten og den nye
+same-origin-test bestod også. Krog-prod bestod 12/12 i både Chromium og Firefox,
+inklusive TURN-relay og side-config-test; same-origin-testen bestod separat på
+både Krog- og legacy-domænet i begge browsere. Datamigreringen bevaredes med
+samme rækkeantal, og både navn og ejer-nøgle blev kontrolleret.
 
 ## Branche og CI (afsluttet 2026-09-13)
 

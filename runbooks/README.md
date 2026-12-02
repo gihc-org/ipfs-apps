@@ -4,10 +4,10 @@ Driftsopgaver og fejlfindingsprocedurer for ipfs-apps (nu Krog).
 
 Modsat ADR'er (som dokumenterer *hvorfor*) dokumenterer runbooks *hvordan*.
 
-> **Status (2026-12-02):** Repoet bruger Krog-navnet, men de kørende miljøer er
-> stadig Loft. Krog-manifesterne er forberedt og må først anvendes efter merge,
-> CI-build og den dokumenterede datakopiering. Brug
-> [krog-deploy.md](krog-deploy.md) til cutover og drift.
+> **Status (2026-12-02):** Krog kører i test og prod, og de gamle Loft-domæner
+> er aliaser for samme miljøer. Proddata er kopieret, og gamle Loft-workloads er
+> stoppet med bevarede PVC’er. Brug [krog-deploy.md](krog-deploy.md) til drift
+> og rollback.
 
 > **Infrastruktur-afhængighed:** platformen (ingress-nginx, cert-manager,
 > local-path, firewall) ejes af `~/projects/infra`, ikke af dette projekt — se

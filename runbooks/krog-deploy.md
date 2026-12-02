@@ -1,13 +1,13 @@
-# Deploy af Krog-testmiljøet (M4)
+# Deploy og drift af Krog
 
 Runbook for `krog.test.gihc.online` på k3s-clusteret. Manifesterne ligger i
 [k8s/test/](../k8s/test/README.md) og deployes manuelt — app-repoet ejer dem,
 platformen (ingress-nginx, cert-manager, local-path, firewall) ejes af
 `~/projects/infra`.
 
-Status: Krog-manifesterne er ikke deployet. `loft.test.gihc.online` og
-`loft.gihc.online` er fortsat de kørende miljøer, indtil cutoveren nedenfor er
-gennemført.
+Status: Krog er deployeret i test og prod den 2. december 2026. Begge miljøer
+bruger `letsencrypt-prod`, prod er pinnet til `b7de575ddc88…`, og
+`loft.test`/`loft` er kompatibilitetsaliaser.
 
 Trin 1–3 kræver adgang uden for dette repo (VPS, `pass`, `infra/tofu`). Spørg
 brugeren før de køres.
@@ -49,12 +49,15 @@ brugeren før de køres.
 
 7. Apply resten af `k8s/prod/`, og verificér Krog på det nye domæne, mens det
    gamle Loft-miljø stadig er tilgængeligt som rollback.
-8. Først derefter skiftes delte links, og de gamle Loft-ressourcer nedtages.
+8. Krog-ingressen betjener også `loft.gihc.online` som alias, så gamle links
+   bevarer krog-id og query-streng. De gamle Loft-workloads kan derefter
+   nedskaleres eller beholdes som midlertidig rollback.
 
-Testmiljøet kan oprettes uden datakopi. Cutoveren er ikke færdig, før
-smoke-test og e2e er grønne på `krog.gihc.online`. Hvis Krog ikke består
-verifikationen, startes
-Loft igen med `kubectl -n loft-prod scale deploy/loft-api --replicas=1`.
+Testmiljøet kan oprettes uden datakopi. Ved gennemført cutover 2026-12-02 var
+smoke-test og e2e grønne på `krog.gihc.online`, og begge legacy-domæner bestod
+efterfølgende. Hvis Krog senere skal rulles tilbage, startes Loft igen med
+`kubectl -n loft-prod scale deploy/loft-api deploy/loft-web deploy/loft-postgres
+--replicas=1`, og det gamle ingress genskabes fra backup.
 
 ## 0. Forudsætninger
 
@@ -278,9 +281,9 @@ Samme kæde som test (trin 0–8), men i namespace `krog-prod` og med egne
 secrets. Manifesterne ligger klar i [k8s/prod/](../k8s/prod/README.md) og
 deployes **først efter** at testmiljøet er accepteret i hånden.
 
-Status: **ikke gennemført**. Rækkefølgen er namespace og Postgres → datakopi →
-resten af `k8s/prod/` → rollouts → cert (staging → verificér →
-`letsencrypt-prod`) → smoke-test → e2e. Resultaterne skal føres ind i
+Status: **gennemført 2026-12-02**. Rækkefølgen var namespace og Postgres →
+datakopi → resten af `k8s/prod/` → rollouts → cert (staging → verificér →
+`letsencrypt-prod`) → smoke-test → e2e. Resultaterne står i
 [k8s/prod/README.md](../k8s/prod/README.md#status).
 
 Forskelle fra test:

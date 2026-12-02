@@ -1,10 +1,17 @@
-# k8s/test — Krog test-miljø (forberedt)
+# k8s/test — Krog testmiljø
 
 Manifester til `krog.test.gihc.online` (namespace `krog-test`). Deployeres
 manuelt efter [runbooks/krog-deploy.md](../../runbooks/krog-deploy.md) —
 trinnene uden for repoet (DNS, secret, SSH-tunnel) kræver brugerens adgang.
-Manifesterne er ikke anvendt endnu; `loft.test.gihc.online` er fortsat det
-kørende testmiljø, indtil CI har bygget Krog-images og cutover er gennemført.
+Manifesterne er deployeret, og ingressen betjener også
+`loft.test.gihc.online` som kompatibilitetsalias.
+
+| | test |
+|---|---|
+| Host | `krog.test.gihc.online` |
+| Legacy-alias | `loft.test.gihc.online` |
+| Namespace | `krog-test` |
+| TLS | `letsencrypt-prod`, gyldig til 2027-03-02 |
 
 ```
 namespace.yaml          krog-test

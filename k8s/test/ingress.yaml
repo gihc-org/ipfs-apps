@@ -14,6 +14,7 @@ spec:
   tls:
     - hosts:
         - krog.test.gihc.online
+        - loft.test.gihc.online
       secretName: krog-test-gihc-online-tls
   rules:
     - host: krog.test.gihc.online
@@ -21,6 +22,31 @@ spec:
         paths:
           # Liveness-endenpointet ligger i API'et, men skal kunne nås udefra
           # (smoke-test, uptime-check) — derfor en eksplicit rute før "/".
+          - path: /healthz
+            pathType: Prefix
+            backend:
+              service:
+                name: krog-api
+                port:
+                  number: 80
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: krog-api
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: krog-web
+                port:
+                  number: 80
+    # Kompatibilitetsalias for gamle testlinks.
+    - host: loft.test.gihc.online
+      http:
+        paths:
           - path: /healthz
             pathType: Prefix
             backend:

@@ -82,6 +82,26 @@ test('gamle Loft-links og localStorage-nøgler migreres', async ({ browser }) =>
   });
 });
 
+test('deployeret frontend bruger samme origin til API og WebSocket', async ({ browser }) => {
+  test.skip(!process.env.BASE_URL, 'kræver et deployet miljø');
+
+  // Ingen config-stub her: testen skal bruge den ConfigMap-rendererede
+  // config.js og bevise at tomme API-/WS-URL'er falder tilbage til origin.
+  const permissions =
+    browser.browserType().name() === 'firefox' ? {} : { permissions: ['microphone', 'camera'] };
+  const ctx = await browser.newContext(permissions);
+  const page = await ctx.newPage();
+
+  await page.goto('/krog.html');
+  await page.fill('#nameInput', uniqueName('origin'));
+  await page.click('#createBtn');
+  await expect(page.locator('#room')).toBeVisible({ timeout: 10000 });
+
+  const origin = new URL(process.env.BASE_URL!).origin;
+  expect(new URL(page.url()).origin).toBe(origin);
+  await ctx.close();
+});
+
 test('to deltagere forbinder — lyd når frem', async ({ browser }) => {
   const alice = await newParticipant(browser);
   const bob = await newParticipant(browser);
