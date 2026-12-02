@@ -1,13 +1,13 @@
 # WebRTC-fejlfinding
 
-Loft bruger mesh: hver deltager har én `RTCPeerConnection` til hver af de andre
+Krog bruger mesh: hver deltager har én `RTCPeerConnection` til hver af de andre
 deltagere. Serveren videresender kun signalering over WebSocket og ser aldrig
 lyd, video eller skærmindhold.
 
 ## Signaleringsflow
 
 ```text
-Alice                    loft-api (WS)                  Bob
+Alice                    krog-api (WS)                  Bob
   │── join ─────────────────▶│                           │
   │◀─ roster ────────────────│◀──────────────── join ────│
   │── signal(to=Bob) ────────▶│── signal(from=Alice) ────▶│
@@ -15,7 +15,7 @@ Alice                    loft-api (WS)                  Bob
   └──────────── direkte medieforbindelse via ICE ────────┘
 ```
 
-Åbn DevTools → Network → WS → `/v1/ws/<loft-id>` → Messages. Kontrollér at
+Åbn DevTools → Network → WS → `/v1/ws/<krog-id>` → Messages. Kontrollér at
 `join`, `roster`, `signal` og relevante `media-state`-beskeder udveksles.
 Serveren sætter `from` og dropper signaler til ukendte deltagere.
 
@@ -36,7 +36,7 @@ TURN-relay testes med:
 cd e2e
 TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" \
 TURN_SECRET="$(pass turn/static-auth-secret)" \
-BASE_URL=https://loft.test.gihc.online \
+BASE_URL=https://krog.test.gihc.online \
 npx playwright test tests/turn.spec.ts
 ```
 
@@ -53,10 +53,10 @@ npx playwright test tests/turn.spec.ts
 
 ## Lokal test med to deltagere
 
-1. Start backenden på port 8081 og åbn `frontend/loft.html` i en browser.
-2. Opret et loft i fane 1.
+1. Start backenden på port 8081 og åbn `frontend/krog.html` i en browser.
+2. Opret en krog i fane 1.
 3. Åbn det delte link i et inkognitovindue eller en anden browserprofil.
-4. Join med et andet navn, og tænd først mikrofonen eksplicit. Loft starter
+4. Join med et andet navn, og tænd først mikrofonen eksplicit. Krog starter
    altid muted.
 5. Test lyd, video og skærmdeling fra begge sider.
 

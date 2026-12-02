@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Loft — lyd-routing diagnostik</title>
+  <title>Krog — lyd-routing diagnostik</title>
   <link rel="stylesheet" href="style.css">
   <style>
     main { max-width: 760px; margin: 20px auto; padding: 0 16px; width: 100%; }
@@ -34,14 +34,14 @@
   </style>
 </head>
 <body>
-  <nav><span class="brand">Loft</span><span class="user">Lyd-routing diagnostik</span></nav>
+  <nav><span class="brand">Krog</span><span class="user">Lyd-routing diagnostik</span></nav>
 
   <main>
     <h1>Lyd-routing på telefoner</h1>
     <p class="lead">
       Siden laver sin egen WebRTC-forbindelse mellem to
       <code>RTCPeerConnection</code>-objekter i samme side, så fjernlyden går
-      gennem præcis samme sti som i Loft (remote track →
+      gennem præcis samme sti som i Krog (remote track →
       <code>&lt;audio&gt;</code>-element) — men uden mikrofon og uden tilladelser.
     </p>
 
@@ -114,7 +114,7 @@
         <strong>Start mikrofon</strong> og lyt — flytter tonen sig? Tryk derefter
         <strong>Frigiv (stop spor)</strong> og se om tonen kommer tilbage til
         earpluggene. «Frigiv» slipper capture helt, som når et opkald afsluttes;
-        «Sluk (mute)» beholder capture, som Loft gjorde før.</div>
+        «Sluk (mute)» beholder capture, som Krog gjorde før.</div>
       <div id="micMedia" style="margin-top:8px"></div>
 
       <h3>Output-enhed (setSinkId)</h3>
@@ -298,7 +298,7 @@
             ctx.fillStyle = '#123';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.fillStyle = '#fff';
-            ctx.fillText('Loft lyd-test', 12, 90);
+            ctx.fillText('Krog lyd-test', 12, 90);
           }, 250);
           canvas.captureStream(5).getVideoTracks().forEach((t) => stream.addTrack(t));
         }

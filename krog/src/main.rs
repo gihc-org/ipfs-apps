@@ -1,4 +1,4 @@
-use loft::{build_app, cleanup_expired_lofts, AppState, Config};
+use krog::{build_app, cleanup_expired_kroge, AppState, Config};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use tokio::sync::RwLock;
 
@@ -19,18 +19,18 @@ async fn main() {
     let state = AppState {
         db,
         config,
-        loft_channels: Arc::new(RwLock::new(HashMap::new())),
-        loft_registry: Arc::new(RwLock::new(HashMap::new())),
+        krog_channels: Arc::new(RwLock::new(HashMap::new())),
+        krog_registry: Arc::new(RwLock::new(HashMap::new())),
     };
 
-    // TTL-oprydning: hver time slettes lofts der ikke har været aktive inden
-    // for LOFT_TTL_HOURS (default 168). Kun i binæren — ikke i tests.
-    if state.config.loft_ttl_hours > 0 {
+    // TTL-oprydning: hver time slettes kroge der ikke har været aktive inden
+    // for KROG_TTL_HOURS (default 168). Kun i binæren — ikke i tests.
+    if state.config.krog_ttl_hours > 0 {
         let cleanup_state = state.clone();
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(Duration::from_secs(3600)).await;
-                cleanup_expired_lofts(&cleanup_state).await;
+                cleanup_expired_kroge(&cleanup_state).await;
             }
         });
     }

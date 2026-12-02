@@ -4,10 +4,10 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
-/// Et link-rum ("loft"). `last_active` opdateres når nogen joiner/forlader og
+/// Et link-rum ("krog"). `last_active` opdateres når nogen joiner/forlader og
 /// styrer TTL-oprydningen.
 #[derive(sqlx::FromRow, Serialize, Clone, Debug)]
-pub struct Loft {
+pub struct Krog {
     pub id: Uuid,
     pub name: String,
     pub created_at: DateTime<Utc>,
@@ -17,7 +17,7 @@ pub struct Loft {
     pub owner_token: Option<Uuid>,
 }
 
-/// En gæst der aktuelt er forbundet til et loft. Findes kun i hukommelsen
+/// En gæst der aktuelt er forbundet til en krog. Findes kun i hukommelsen
 /// (state), aldrig i databasen — derfor ingen persondata på disk.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Participant {

@@ -20,8 +20,8 @@ async function startMic(page: Page) {
   await expect(page.locator('#micBtn')).toHaveText('Sluk mikrofon');
 }
 
-async function createLoft(page: Page, name: string): Promise<string> {
-  await page.goto('/loft.html');
+async function createKrog(page: Page, name: string): Promise<string> {
+  await page.goto('/krog.html');
   await page.fill('#nameInput', name);
   await page.click('#createBtn');
   await expect(page.locator('#room')).toBeVisible({ timeout: 10000 });
@@ -30,8 +30,8 @@ async function createLoft(page: Page, name: string): Promise<string> {
   return id!;
 }
 
-async function joinLoft(page: Page, name: string, id: string) {
-  await page.goto(`/loft.html?id=${id}`);
+async function joinKrog(page: Page, name: string, id: string) {
+  await page.goto(`/krog.html?id=${id}`);
   await page.fill('#nameInput', name);
   await page.click('#joinBtn');
   await expect(page.locator('#room')).toBeVisible({ timeout: 10000 });
@@ -39,19 +39,55 @@ async function joinLoft(page: Page, name: string, id: string) {
 
 async function expectConnected(page: Page) {
   await page.waitForFunction(() => {
-    const debug = (window as any).__loftDebug;
+    const debug = (window as any).__krogDebug;
     if (!debug) return false;
     const { peers } = debug();
     return peers.length > 0 && peers.every((p: any) => p.connectionState === 'connected');
   }, undefined, { timeout: 15000 });
 }
 
+test('gamle Loft-links og localStorage-nøgler migreres', async ({ browser }) => {
+  const participant = await newParticipant(browser);
+  const id = '00000000-0000-0000-0000-000000000123';
+  const ownerToken = '00000000-0000-0000-0000-000000000456';
+
+  await participant.page.goto('/krog.html');
+  await participant.page.evaluate(
+    ({ id, ownerToken }) => {
+      localStorage.setItem('loft.name', 'Fra Loft');
+      localStorage.setItem(`loft.owner.${id}`, ownerToken);
+    },
+    { id, ownerToken },
+  );
+
+  await participant.page.goto(`/loft.html?id=${id}`);
+  await expect(participant.page).toHaveURL(new RegExp(`/krog\\.html\\?id=${id}$`));
+  await expect(participant.page.locator('#nameInput')).toHaveValue('Fra Loft');
+  await expect(participant.page.locator('#lobbyCloseBtn')).toBeVisible();
+
+  const migrated = await participant.page.evaluate(
+    ({ id }) => ({
+      name: localStorage.getItem('krog.name'),
+      ownerToken: localStorage.getItem(`krog.owner.${id}`),
+      legacyName: localStorage.getItem('loft.name'),
+      legacyOwnerToken: localStorage.getItem(`loft.owner.${id}`),
+    }),
+    { id },
+  );
+  expect(migrated).toEqual({
+    name: 'Fra Loft',
+    ownerToken,
+    legacyName: null,
+    legacyOwnerToken: null,
+  });
+});
+
 test('to deltagere forbinder — lyd når frem', async ({ browser }) => {
   const alice = await newParticipant(browser);
   const bob = await newParticipant(browser);
 
-  const id = await createLoft(alice.page, uniqueName('alice'));
-  await joinLoft(bob.page, uniqueName('bob'), id);
+  const id = await createKrog(alice.page, uniqueName('alice'));
+  await joinKrog(bob.page, uniqueName('bob'), id);
 
   // Ingen medier ved join — forbindelsen etableres når Alice tænder mikrofonen.
   await startMic(alice.page);
@@ -74,8 +110,8 @@ test('forlad → leave → rejoin', async ({ browser }) => {
   const alice = await newParticipant(browser);
   const bob = await newParticipant(browser);
 
-  const id = await createLoft(alice.page, uniqueName('alice'));
-  await joinLoft(bob.page, uniqueName('bob'), id);
+  const id = await createKrog(alice.page, uniqueName('alice'));
+  await joinKrog(bob.page, uniqueName('bob'), id);
   await startMic(alice.page);
   await expectConnected(alice.page);
   await expectConnected(bob.page);
@@ -85,7 +121,7 @@ test('forlad → leave → rejoin', async ({ browser }) => {
   await expect(alice.page.locator('#room')).toBeHidden();
   await expect(bob.page.locator('#grid .participant-card')).toHaveCount(0, { timeout: 10000 });
 
-  // Alice joiner igen via det samme link (navn/loft-id står stadig i lobbyen).
+  // Alice joiner igen via det samme link (navn/krog-id står stadig i lobbyen).
   await alice.page.click('#joinBtn');
   await expect(alice.page.locator('#room')).toBeVisible({ timeout: 10000 });
   await startMic(alice.page);
@@ -96,11 +132,11 @@ test('forlad → leave → rejoin', async ({ browser }) => {
 
 test('link åbnes fra frisk kontekst (ny deltager)', async ({ browser }) => {
   const alice = await newParticipant(browser);
-  const id = await createLoft(alice.page, uniqueName('alice'));
+  const id = await createKrog(alice.page, uniqueName('alice'));
 
   const origin = await alice.page.evaluate(() => location.origin);
   const carol = await newParticipant(browser);
-  await carol.page.goto(`${origin}/loft.html?id=${id}`);
+  await carol.page.goto(`${origin}/krog.html?id=${id}`);
   await carol.page.fill('#nameInput', uniqueName('carol'));
   await carol.page.click('#joinBtn');
   await expect(carol.page.locator('#room')).toBeVisible({ timeout: 10000 });
@@ -116,8 +152,8 @@ test('skærmdeling når frem (fake stream)', async ({ browser }) => {
   const alice = await newParticipant(browser);
   const bob = await newParticipant(browser);
 
-  const id = await createLoft(alice.page, uniqueName('alice'));
-  await joinLoft(bob.page, uniqueName('bob'), id);
+  const id = await createKrog(alice.page, uniqueName('alice'));
+  await joinKrog(bob.page, uniqueName('bob'), id);
   await startMic(alice.page);
   await expectConnected(alice.page);
   await expectConnected(bob.page);
@@ -125,7 +161,7 @@ test('skærmdeling når frem (fake stream)', async ({ browser }) => {
   // Skærm-capture kan ikke automatiseres pålideligt i headless Chromium —
   // derfor startes en canvas-stream via test-hooken (samme RTC-sti som
   // getDisplayMedia: addMedia → renegotiation → remote video-track).
-  await alice.page.evaluate(() => (window as any).__loftStartFakeScreen());
+  await alice.page.evaluate(() => (window as any).__krogStartFakeScreen());
 
   await bob.page.waitForFunction(
     () => document.querySelectorAll('#grid .participant-card video').length >= 1,
@@ -133,7 +169,7 @@ test('skærmdeling når frem (fake stream)', async ({ browser }) => {
     { timeout: 15000 },
   );
   await alice.page.waitForFunction(() => {
-    const d = (window as any).__loftDebug?.();
+    const d = (window as any).__krogDebug?.();
     return !!d && d.screenOn;
   }, undefined, { timeout: 5000 });
 });
@@ -145,8 +181,8 @@ test('lydudgang kan vælges og sættes på fjernlyden (setSinkId)', async ({ bro
   const alice = await newParticipant(browser);
   const bob = await newParticipant(browser);
 
-  const id = await createLoft(alice.page, uniqueName('alice'));
-  await joinLoft(bob.page, uniqueName('bob'), id);
+  const id = await createKrog(alice.page, uniqueName('alice'));
+  await joinKrog(bob.page, uniqueName('bob'), id);
   await startMic(alice.page);
   // Bobs mikrofon giver tilladelsen der gør audiooutput-listen synlig, og
   // etablerer samtidig forbindelsen (Alice deler lyd, han modtager den).
@@ -160,11 +196,11 @@ test('lydudgang kan vælges og sættes på fjernlyden (setSinkId)', async ({ bro
   const debug = await bob.page.evaluate(async () => {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
-      const d = (window as any).__loftDebug?.();
+      const d = (window as any).__krogDebug?.();
       if (d && (!d.sinkSupported || d.outputDevices.length > 0)) return d;
       await new Promise((r) => setTimeout(r, 100));
     }
-    return (window as any).__loftDebug();
+    return (window as any).__krogDebug();
   });
   test.skip(!debug.sinkSupported, 'browseren har ikke HTMLMediaElement.setSinkId');
   test.skip(!debug.sinkSelectable, 'browseren eksponerer ingen vælgbare audiooutput-enheder');
@@ -194,20 +230,20 @@ test('sluk mikrofon frigiver capture og kan tændes igen', async ({ browser }) =
   const alice = await newParticipant(browser);
   const bob = await newParticipant(browser);
 
-  const id = await createLoft(alice.page, uniqueName('alice'));
-  await joinLoft(bob.page, uniqueName('bob'), id);
+  const id = await createKrog(alice.page, uniqueName('alice'));
+  await joinKrog(bob.page, uniqueName('bob'), id);
   await startMic(alice.page);
   await expectConnected(alice.page);
   await expectConnected(bob.page);
 
   await startMic(bob.page);
-  expect((await bob.page.evaluate(() => (window as any).__loftDebug())).micHasStream).toBe(true);
+  expect((await bob.page.evaluate(() => (window as any).__krogDebug())).micHasStream).toBe(true);
   await expect(alice.page.locator('#grid .participant-card .badges')).toContainText('🎙');
 
   // Sluk = sporet stoppes og sendes ikke længere; forbindelsen består.
   await bob.page.click('#micBtn');
   await expect(bob.page.locator('#micBtn')).toContainText('Tænd mikrofon');
-  const released = await bob.page.evaluate(() => (window as any).__loftDebug());
+  const released = await bob.page.evaluate(() => (window as any).__krogDebug());
   expect(released.micOn).toBe(false);
   expect(released.micHasStream).toBe(false);
   await expectConnected(alice.page);
@@ -216,7 +252,7 @@ test('sluk mikrofon frigiver capture og kan tændes igen', async ({ browser }) =
   // Tænd igen: nyt capture + renegotiation, og Alice hører Bob som før.
   await bob.page.click('#micBtn');
   await expect(bob.page.locator('#micBtn')).toHaveText('Sluk mikrofon');
-  expect((await bob.page.evaluate(() => (window as any).__loftDebug())).micHasStream).toBe(true);
+  expect((await bob.page.evaluate(() => (window as any).__krogDebug())).micHasStream).toBe(true);
   await expect(alice.page.locator('#grid audio')).toHaveCount(1, { timeout: 10000 });
   await expectConnected(alice.page);
   await expectConnected(bob.page);

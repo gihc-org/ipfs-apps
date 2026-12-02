@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: loft-config
-  namespace: loft-test
+  name: krog-config
+  namespace: krog-test
 data:
   # Frontend-konfiguration pr. miljø — mountes på /usr/share/nginx/html/config.js.
   #
@@ -16,9 +16,9 @@ data:
   # Værdien er reelt offentlig (den udleveres til browseren), så beskyttelsen
   # er coturns kvoter og --denied-peer-ip, ikke hemmeligholdelse.
   config.js: |
-    const API_URL = 'https://loft.test.gihc.online';
-    const WS_URL  = 'wss://loft.test.gihc.online';
+    const API_URL = 'https://krog.test.gihc.online';
+    const WS_URL  = 'wss://krog.test.gihc.online';
     const TURN_URL = 'turn:turn.gihc.online:3478?transport=udp';
     const TURN_SECRET = 'vTHgcs8cF54d6P04LK58gIz3hyQ1EXPw';
-  allowed-origin: "https://loft.test.gihc.online"
-  loft-ttl-hours: "168"
+  allowed-origin: "https://krog.test.gihc.online"
+  krog-ttl-hours: "168"

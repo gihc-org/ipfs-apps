@@ -1,24 +1,28 @@
-# Migration af chat til k3s + refokus til Loft — plan
+# Migration af chat til k3s og Loft til Krog — plan
 
-Status: 2026-09-16 · M0–M5 er gennemført, grenen er merget til `trunk`, og
-prod-deployet af `loft.gihc.online` er **gennemført** (namespace `loft-prod`,
-pinnet SHA-tag `d082905…`, betroet cert samt grøn smoke-test og e2e i begge
-browsere). Tilbage er Android-lydrouting for talende brugere. Beslutningerne
-nedenfor er fra 2026-09-09, og historik-afsnittet er tilføjet 2026-09-11.
+Status: 2026-12-02 · Navneskiftet fra Loft til Krog er gennemført i repoet.
+Loft-test og -prod på `loft.test.gihc.online` og `loft.gihc.online` kører
+fortsat uændret, indtil Krog-cutover er gennemført. Cutoveren kræver merge til
+`trunk`, CI-images, nye DNS-records, secrets, namespaces og en kontrolleret
+datakopiering. Android-lydrouting for talende brugere er fortsat åben.
+Beslutningerne nedenfor er fra 2026-09-09, og historik-afsnittet er tilføjet
+2026-09-11.
 
 Dette dokument afløser den tidligere k3s-plan (2026-08-01) og er skrevet sammen
-med beslutningen om at fokusere projektet: chat-appen bliver **Loft** — WebRTC
+med beslutningen om at fokusere projektet: chat-appen blev **Loft**, og navnet
+er senere ændret til **Krog** — WebRTC
 link-rum (lyd, video og skærmdeling) med gæsteadgang, hvor man deler et link via
 Matrix, XMPP eller mail. Modellen er "Plan B" fra den tidligere plan: rummet
-lever videre efter at skaberen går, indtil det lukkes eller udløber, og URL'en
+lever videre efter at skaberen går, indtil den lukkes eller udløber, og URL'en
 er adgangsnøglen.
 
 Forudsætninger og platform-tilstand står i `../infra/MIGRATION.md` — vigtigst:
 
 - Platformen (ingress-nginx, cert-manager, local-path-storage,
   secrets-encryption) er klar og bevist af hyfer og capture.
-- **Der er ingen data at migrere.** Den gamle server blev slettet 2026-07-04
-  før clusteret blev bygget. Migrationen er reelt en frisk deploy.
+- **Den oprindelige chat-migrering havde ingen data at flytte.** Den gamle
+  server blev slettet 2026-07-04, før clusteret blev bygget. Krog-cutover skal
+  derimod bevare rækkerne i Lofts `lofts`-tabel.
 - Etableret mønster (hyfer, capture): app-repoet ejer sine egne manifester i
   `k8s/`, images bygges i GitHub Actions og pushes til GHCR som public
   packages, secrets hentes fra `pass` og oprettes imperativt med
@@ -27,29 +31,29 @@ Forudsætninger og platform-tilstand står i `../infra/MIGRATION.md` — vigtigs
 
 ## Beslutninger (taget 2026-09-09)
 
-1. **Produkt:** kun Loft. Chat-rum, DM, filoverførsel, konti og IPFS fjernes
+1. **Produkt:** kun Krog. Chat-rum, DM, filoverførsel, konti og IPFS fjernes
    fra den aktive sti i M1–M5 (git-historik bevares). Navn, domæne og image
-   hedder `loft`.
-2. **Gæsteadgang (Plan B):** ingen konti/JWT/email i MVP. Loft-URL'en
+   hedder `krog`.
+2. **Gæsteadgang (Plan B):** ingen konti/JWT/email i MVP. Krog-URL'en
    (tilfældig UUID) er adgangsnøgle; deltageren vælger selv vist navn. Fase 2
    kan tilføje konti/ejerskab uden at ændre signalprotokollen.
 3. **Frontend:** statisk nginx-image pr. miljø, `config.js` mountet som
    ConfigMap. IPFS/DNSLink og ADR-0008 udgår; ADR-draft 0027 erstatter dem.
-4. **Domæner:** nyt skema, ét origin pr. miljø — `loft.test.gihc.online`
-   (test) og senere `loft.gihc.online` (prod). Frontend, REST (`/v1`) og
+4. **Domæner:** nyt skema, ét origin pr. miljø — `krog.test.gihc.online`
+   (test) og senere `krog.gihc.online` (prod). Frontend, REST (`/v1`) og
    WebSocket deler host, så CORS/CSP-par-koblingen forsvinder. `ALLOWED_ORIGIN`
    bevares kun til lokal udvikling.
 5. **coturn:** flyttet til platformen (2026-09-12) — WebRTC uden TURN fejler
    bag NAT, men der kan kun køre én coturn pr. node, så appen peger på
    `turn.gihc.online` i `~/projects/infra` (ADR 0003, namespace `coturn`,
    firewall TCP+UDP 3478 og UDP 49152–49200).
-6. **Postgres:** én lille instans pr. miljø-namespace — kun `lofts`-tabellen
+6. **Postgres:** én lille instans pr. miljø-namespace — kun `kroge`-tabellen
    (id, navn, created_at, last_active). Deltagere og signalering er
    in-memory → præcis 1 replica.
 7. **Secrets:** `postgres-password` + `database-url` i `pass` → secret
-   `loft-secrets`. `TURN_SECRET` er reelt offentlig (HMAC-baserede credentials
+   `krog-secrets`. `TURN_SECRET` er reelt offentlig (HMAC-baserede credentials
    med 24 t TTL) og ligger derfor i ConfigMap for test.
-8. **CI:** GitHub Actions → `ghcr.io/gihc-org/loft` (+ `loft-web`), SHA-tags +
+8. **CI:** GitHub Actions → `ghcr.io/gihc-org/krog` (+ `krog-web`), SHA-tags +
    latest, buildx med GHA-cache (Rust-build er langsom). `.woodpecker.yaml`
    udgår ved oprydning.
 
@@ -57,14 +61,26 @@ Forudsætninger og platform-tilstand står i `../infra/MIGRATION.md` — vigtigs
 
 | Rolle | Værdi |
 |-------|-------|
-| Produkt | Loft |
-| Test-domæne | `loft.test.gihc.online` |
-| Prod-domæne | `loft.gihc.online` |
-| API-image | `ghcr.io/gihc-org/loft` |
-| Web-image | `ghcr.io/gihc-org/loft-web` |
-| Namespace (test) | `loft-test` |
-| Manifester | `k8s/test/` (prod: `k8s/prod/`, dels deployet 2026-09-16) |
+| Produkt | Krog |
+| Test-domæne | `krog.test.gihc.online` |
+| Prod-domæne | `krog.gihc.online` |
+| API-image | `ghcr.io/gihc-org/krog` |
+| Web-image | `ghcr.io/gihc-org/krog-web` |
+| Namespace (test) | `krog-test` |
+| Manifester | `k8s/test/` (prod: `k8s/prod/`, forberedt men ikke deployet) |
 | DNS-script | `scripts/create-dns-record.sh` |
+
+## Navneskift fra Loft til Krog (2026-12-02)
+
+- Krate, binær og backendmappe hedder `krog`; frontendfilen hedder `krog.html`.
+- API’et bruger `/v1/kroge` og `/v1/ws/:krog_id`. Databasetabellen hedder
+  `kroge`, og miljøvariablen hedder `KROG_TTL_HOURS`.
+- Migration `0008_rename_lofts_to_kroge.sql` omdøber den eksisterende
+  `lofts`-tabel og bevarer dermed rækker, ejer-nøgler og TTL-timestamps.
+- `frontend/loft.html` er en kompatibilitetsredirect til `krog.html`, og
+  frontendens localStorage-nøgler migreres fra `loft.*` til `krog.*`.
+- K8s-manifesterne peger på `krog-test`/`krog-prod` og Krog-images. De er ikke
+  anvendt på clusteret endnu.
 
 ## Historisk: sådan deployede vi før GHCR (Caddy + compose)
 
@@ -117,27 +133,27 @@ Konsekvenser for M4:
 0. **Dokumentation:** TODO.md + MIGRATION.md omskrevet, ADR 0027/0028
    accepteret og flyttet til `~/projects/adrs/`, `k8s/test`-skelet, GitHub
    Actions-workflow, DNS-script og frontend-Dockerfile.
-1. **Backend (Loft-kerne):** migration `lofts`; `POST /v1/lofts`
-   (rate-limited) og `GET /v1/lofts/:id`; WS `/v1/ws/:loft_id` med
+1. **Backend (Krog-kerne):** migration `kroge`; `POST /v1/kroge`
+   (rate-limited) og `GET /v1/kroge/:id`; WS `/v1/ws/:krog_id` med
    `join`/`leave`/`roster`/`signal`/`media-state`; `/healthz`; TTL-oprydning.
    Fjern auth-, room-, DM- og file-stier fra routeren i takt med at WS'eren er
    omskrevet. Dockerfile: non-root + read-only fs (CIS-punkter i TODO).
-2. **Frontend (Loft-UI):** ny `loft.html` (opret/deltag via link, navn,
+2. **Frontend (Krog-UI):** ny `krog.html` (opret/deltag via link, navn,
    mic/cam, skærmdeling, forlad) og `rtc.js` med mesh + perfect negotiation
    (refaktor af chat.html's ene 1:1-`RTCPeerConnection`). Genbrug ICE/TURN-
    logik og auto-reconnect. Invite: copy-link, `navigator.share`, QR.
 3. **Tests + CI:** Playwright med tre kontekster (connected, skærmdeling,
-   leave/rejoin, link fra frisk kontekst); cargo-tests for loft-registry og
+   leave/rejoin, link fra frisk kontekst); cargo-tests for krog-registry og
    WS-signalering; workflow bygger begge images; GHCR-pakker gøres public.
-4. **Deploy test:** DNS A-record (scriptet), secret `loft-secrets`, apply
+4. **Deploy test:** DNS A-record (scriptet), secret `krog-secrets`, apply
    `k8s/test`, firewall-regler i infra/tofu, `letsencrypt-staging` → verificér
-   → prod-issuer, smoke-test omskrevet til `kubectl exec` + gæste-loft-flow.
+   → prod-issuer, smoke-test omskrevet til `kubectl exec` + gæste-krog-flow.
 5. **Beta/prod:** kopiér manifester til `k8s/prod/` (realm/domæner skiftes),
-   deploy, skift DNS til `loft.gihc.online`.
+   deploy, skift DNS til `krog.gihc.online`.
 6. **Oprydning (gennemført 2026-09-16):** `docker-compose*.yml`, `ansible/`,
    `caddy/`, `.woodpecker.yaml`, kubo/DNSLink-rester og døde DNS-records
    (`api.gihc.online`, `chat.apps.gihc.online`, `beta.*`, `test.*`) er væk, og
-   `chat/` hedder nu `loft/` (også krate/binær). `runbooks/` og `AGENTS.md` er
+   `chat/` hedder nu `krog/` (også krate/binær). `runbooks/` og `AGENTS.md` er
    opdateret, og ADR 0027/0028 er flyttet til `~/projects/adrs/`.
 
 ## Tekniske noter / gotchas
@@ -146,8 +162,8 @@ Konsekvenser for M4:
   `workflow_dispatch` læser kun `.github/workflows/` fra `trunk`. `push`-events
   bruger derimod workflow-filen fra den gren der pushes — og derfor virkede
   `branches: [trunk]` ikke fra feature-grenen. Konsekvensen er håndgribelig:
-  indtil workflowet ligger på `trunk`, findes `ghcr.io/gihc-org/loft` og
-  `loft-web` ikke, og `k8s/test/` kan ikke deployes.
+  indtil workflowet ligger på `trunk`, findes `ghcr.io/gihc-org/krog` og
+  `krog-web` ikke, og `k8s/test/` kan ikke deployes.
 - **coturn-binæren bærer file-capabilities:** `capabilities.drop: ["ALL"]`
   tømmer bounding-settet, og så nægter kernelen `execve` af `/usr/bin/turnserver`
   ("Operation not permitted") → crash-loop. Læg `NET_BIND_SERVICE` tilbage i
@@ -181,8 +197,8 @@ Konsekvenser for M4:
   generiske og-tags i web-nginx.
 - **GHCR-pakker er private som standard** — gør dem public manuelt første
   gang, ellers skal der `imagePullSecrets` til.
-- **Rollback:** deploy med SHA-tag; `kubectl set image deployment/loft-api
-  loft-api=ghcr.io/gihc-org/loft:<forrige-sha>`.
+- **Rollback:** deploy med SHA-tag; `kubectl set image deployment/krog-api
+  krog-api=ghcr.io/gihc-org/krog:<forrige-sha>`.
 - **DNS-resolveren på serveren er allerede rettet** (infra, Ansible) — nye
   records slår hurtigt igennem for cert-manager's self-check.
 
@@ -190,8 +206,8 @@ Konsekvenser for M4:
 
 - ~~Flyt accepterede ADR-drafts til `~/projects/adrs/`~~ — gjort 2026-09-16
   (`0027-loft-link-rooms.md` og `0028-loft-group-mesh.md`, markeret Accepted i
-  ADR-repoets index).
-- ~~Omdøb `chat/`-kataloget til `loft/`~~ — gjort 2026-09-16 (mappe, krate,
+  ADR-repoets index; de skal eventuelt omdøbes i ADR-repoet ved cutover).
+- ~~Omdøb `chat/`-kataloget til `krog/`~~ — gjort 2026-09-16 (mappe, krate,
   binær, CI, Dockerfile). Repoets navn (`ipfs-apps`) er stadig fra IPFS-tiden
   og kræver en ændring uden for repoet, hvis det skal skiftes.
 - Skriv referat i `referater/` efter hver væsentlig session, som sædvanligt.

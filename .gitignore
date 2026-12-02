@@ -3,7 +3,7 @@
 frontend/config.local.js
 
 # Rust
-loft/target/
+krog/target/
 
 # Editor
 .vscode/

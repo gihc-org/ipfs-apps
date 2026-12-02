@@ -1,12 +1,14 @@
-# k8s/test — Loft test-miljø
+# k8s/test — Krog test-miljø (forberedt)
 
-Manifester til `loft.test.gihc.online` (namespace `loft-test`). Deployeres
-manuelt efter [runbooks/loft-deploy.md](../../runbooks/loft-deploy.md) —
+Manifester til `krog.test.gihc.online` (namespace `krog-test`). Deployeres
+manuelt efter [runbooks/krog-deploy.md](../../runbooks/krog-deploy.md) —
 trinnene uden for repoet (DNS, secret, SSH-tunnel) kræver brugerens adgang.
+Manifesterne er ikke anvendt endnu; `loft.test.gihc.online` er fortsat det
+kørende testmiljø, indtil CI har bygget Krog-images og cutover er gennemført.
 
 ```
-namespace.yaml          loft-test
-configmap.yaml          loft-config: config.js pr. miljø (TURN peger på platformen)
+namespace.yaml          krog-test
+configmap.yaml          krog-config: config.js pr. miljø (TURN peger på platformen)
 deployment-postgres.yaml + pvc + service
 deployment-api.yaml     1 replica (in-memory deltagertilstand), read-only rootfs, uid 10001
 deployment-web.yaml     nginx + config.js mountet fra ConfigMap
@@ -16,9 +18,9 @@ ingress.yaml            /healthz + /v1 → api, / → web, WS-timeouts 3600
 ## Opret secret
 
 ```bash
-kubectl create secret generic loft-secrets -n loft-test \
-  --from-literal=postgres-password="$(pass loft/postgres-password)" \
-  --from-literal=database-url="postgres://loft:$(pass loft/postgres-password)@postgres:5432/loftdb"
+kubectl create secret generic krog-secrets -n krog-test \
+  --from-literal=postgres-password="$(pass krog/postgres-password)" \
+  --from-literal=database-url="postgres://krog:$(pass krog/postgres-password)@postgres:5432/krogdb"
 ```
 
 Juster `pass`-stien til den konvention der bruges i infra-projektet.
@@ -50,8 +52,8 @@ kubectl apply -f .
 - Hærdningen, kvoterne (`--user-quota=8` pr. credential ≈ 8 deltagere i et mesh,
   `--total-quota` = 40 i alt) og `--denied-peer-ip`-filtrene er flyttet med til
   platformen og tunes der, ikke her.
-- GHCR-pakkerne `ghcr.io/gihc-org/loft` og `loft-web` blev public automatisk
-  (pakker pushet af Actions med `GITHUB_TOKEN` arver repoets synlighed).
+- GHCR-pakkerne `ghcr.io/gihc-org/krog` og `krog-web` oprettes af Actions
+  efter merge. Kontrollér at de er public, før pod'erne skal hente dem.
 - Firewall-portene til TURN (TCP+UDP 3478, UDP 49152–49200) ejes af platformen
   og er allerede åbne i `platform-firewall`.
 - Skift issuer til `letsencrypt-prod`, når certifikatet er verificeret.

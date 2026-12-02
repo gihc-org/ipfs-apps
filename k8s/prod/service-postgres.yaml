@@ -2,10 +2,10 @@ apiVersion: v1
 kind: Service
 metadata:
   name: postgres
-  namespace: loft-prod
+  namespace: krog-prod
 spec:
   selector:
-    app: loft-postgres
+    app: krog-postgres
   ports:
     - port: 5432
       targetPort: 5432

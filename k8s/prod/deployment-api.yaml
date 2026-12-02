@@ -1,26 +1,26 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: loft-api
-  namespace: loft-prod
+  name: krog-api
+  namespace: krog-prod
 spec:
   replicas: 1
-  # Lofts/presence er in-memory — flere replicas er meningsløse.
+  # Krog- og deltagertilstand er in-memory — flere replicas er meningsløse.
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: loft-api
+      app: krog-api
   template:
     metadata:
       labels:
-        app: loft-api
+        app: krog-api
     spec:
       containers:
-        - name: loft-api
-          # Prod deployes på SHA-tag (ikke latest), så rollback er
-          # `kubectl set image` til det forrige tag. Bumpes ved hver promote.
-          image: ghcr.io/gihc-org/loft:d0829054baf36b22316bebb599efcaa8c79deeeb
+        - name: krog-api
+          # Placeholder: erstat med det immutable SHA-tag som CI bygger efter
+          # merge. Prod må ikke deployes med denne placeholder.
+          image: ghcr.io/gihc-org/krog:krog-rebrand-pending
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -29,18 +29,18 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: loft-secrets
+                  name: krog-secrets
                   key: database-url
             - name: ALLOWED_ORIGIN
               valueFrom:
                 configMapKeyRef:
-                  name: loft-config
+                  name: krog-config
                   key: allowed-origin
-            - name: LOFT_TTL_HOURS
+            - name: KROG_TTL_HOURS
               valueFrom:
                 configMapKeyRef:
-                  name: loft-config
-                  key: loft-ttl-hours
+                  name: krog-config
+                  key: krog-ttl-hours
           readinessProbe:
             httpGet:
               path: /healthz

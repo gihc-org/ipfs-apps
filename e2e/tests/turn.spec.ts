@@ -208,9 +208,9 @@ test('TURN relayer media mellem to klienter (relay-only ICE)', async ({ browser 
 
 // Testen ovenfor bruger credentials fra miljøvariabler. Denne bruger i stedet
 // den DEPLOYEDE sides egen config.js — altså hele kæden config.js →
-// loft.html's buildIceServers() → RTCPeerConnection. Den kæde er ellers
-// udækket: de øvrige loft-tests stubber config.js med tom TURN, så en forkert
-// TURN_URL (fx den gamle loft.test-host) ville først vise sig for en bruger.
+// krog.html's buildIceServers() → RTCPeerConnection. Den kæde er ellers
+// udækket: de øvrige krog-tests stubber config.js med tom TURN, så en forkert
+// TURN_URL (fx en forkert krog.test-host) ville først vise sig for en bruger.
 test('den deployede sides egen TURN-config giver en relay-kandidat', async ({ page }) => {
   test.skip(!process.env.BASE_URL, 'kræver et deployet miljø (BASE_URL)');
 

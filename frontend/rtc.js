@@ -1,10 +1,10 @@
-// Loft mesh-WebRTC — ét RTCPeerConnection pr. anden deltager.
+// Krog mesh-WebRTC — ét RTCPeerConnection pr. anden deltager.
 //
 // Perfect negotiation: den ene side (selfId < peerId) er "polite" og
 // håndterer offer-glare via rollback; den anden er impolite og dropper
 // konkurrerende offers. Se ADR-draft 0028.
 
-class LoftRTC {
+class KrogRTC {
   constructor(opts) {
     this.ws = opts.ws;
     this.selfId = opts.selfId;
@@ -183,5 +183,5 @@ class LoftRTC {
   }
 }
 
-// Plain script (ikke ES-modul) — tilgængelig fra loft.html.
-window.LoftRTC = LoftRTC;
+// Plain script (ikke ES-modul) — tilgængelig fra krog.html.
+window.KrogRTC = KrogRTC;

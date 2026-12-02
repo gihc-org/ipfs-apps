@@ -1,22 +1,22 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: loft
-  namespace: loft-test
+  name: krog
+  namespace: krog-test
   annotations:
     # Start staging → verificér cert → skift til letsencrypt-prod.
     cert-manager.io/cluster-issuer: letsencrypt-staging
-    # WebSocket på /v1/ws/:loft_id er langlivet.
+    # WebSocket på /v1/ws/:krog_id er langlivet.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - loft.test.gihc.online
-      secretName: loft-test-gihc-online-tls
+        - krog.test.gihc.online
+      secretName: krog-test-gihc-online-tls
   rules:
-    - host: loft.test.gihc.online
+    - host: krog.test.gihc.online
       http:
         paths:
           # Liveness-endenpointet ligger i API'et, men skal kunne nås udefra
@@ -25,20 +25,20 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: loft-api
+                name: krog-api
                 port:
                   number: 80
           - path: /v1
             pathType: Prefix
             backend:
               service:
-                name: loft-api
+                name: krog-api
                 port:
                   number: 80
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: loft-web
+                name: krog-web
                 port:
                   number: 80

@@ -1,14 +1,13 @@
 # Runbooks
 
-Driftsopgaver og fejlfindingsprocedurer for ipfs-apps (nu Loft).
+Driftsopgaver og fejlfindingsprocedurer for ipfs-apps (nu Krog).
 
 Modsat ADR'er (som dokumenterer *hvorfor*) dokumenterer runbooks *hvordan*.
 
-> **Status (2026-09-16):** Loft deployer via k3s, og M5-oprydningen er
-> gennemført: `deploy.md` (Ansible) og `ipfs-dns.md` (IPFS/DNSLink) er slettet
-> sammen med selve stakken. Historikken står i
-> [MIGRATION.md](../MIGRATION.md). Brug [loft-deploy.md](loft-deploy.md)
-> til deploy.
+> **Status (2026-12-02):** Repoet bruger Krog-navnet, men de kørende miljøer er
+> stadig Loft. Krog-manifesterne er forberedt og må først anvendes efter merge,
+> CI-build og den dokumenterede datakopiering. Brug
+> [krog-deploy.md](krog-deploy.md) til cutover og drift.
 
 > **Infrastruktur-afhængighed:** platformen (ingress-nginx, cert-manager,
 > local-path, firewall) ejes af `~/projects/infra`, ikke af dette projekt — se
@@ -16,6 +15,6 @@ Modsat ADR'er (som dokumenterer *hvorfor*) dokumenterer runbooks *hvordan*.
 
 | Runbook | Indhold |
 |---------|---------|
-| [loft-deploy.md](loft-deploy.md) | Deploy af Loft til k3s — test og prod (DNS, secret, apply, cert, rollback) |
-| [smoke-test.md](smoke-test.md) | Gæste-loft-flowet ende-til-ende, fejlfinding |
+| [krog-deploy.md](krog-deploy.md) | Deploy af Krog til k3s — test og prod (DNS, secret, apply, cert, rollback) |
+| [smoke-test.md](smoke-test.md) | Gæste-krog-flowet ende-til-ende, fejlfinding |
 | [webrtc-debugging.md](webrtc-debugging.md) | WebRTC — forbindelsesproblemer, STUN/TURN, lokal test |

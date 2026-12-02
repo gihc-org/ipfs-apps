@@ -902,6 +902,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "krog"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "futures",
+ "http-body-util",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tokio-tungstenite",
+ "tower 0.4.13",
+ "tower-http",
+ "tower_governor",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -963,27 +984,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965"
 dependencies = [
  "scopeguard",
-]
-
-[[package]]
-name = "loft"
-version = "0.1.0"
-dependencies = [
- "axum",
- "chrono",
- "futures",
- "http-body-util",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tokio-tungstenite",
- "tower 0.4.13",
- "tower-http",
- "tower_governor",
- "tracing",
- "tracing-subscriber",
- "uuid",
 ]
 
 [[package]]

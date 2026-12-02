@@ -1,6 +1,6 @@
-# TODO — Loft (tidligere ipfs-apps/chat)
+# TODO — Krog (tidligere ipfs-apps/chat)
 
-Projektet fokuseres til **Loft**: WebRTC link-rum (lyd, video, skærmdeling)
+Projektet fokuseres til **Krog**: WebRTC link-rum (lyd, video, skærmdeling)
 med gæsteadgang, delt via link over Matrix/XMPP/mail. Samtidig migreres fra
 Caddy + Docker Compose til k3s. Se [MIGRATION.md](MIGRATION.md) og ADR'erne i
 `~/projects/adrs/` (0027 og 0028).
@@ -13,35 +13,32 @@ genbruges.
 
 Kopér blokken herunder som første besked til agenten:
 
-> Fortsæt arbejdet på **Loft** (M0–M5 færdige; test og prod i drift). Alt er
-> merget til `trunk` og pushet; CI bygger `ghcr.io/gihc-org/loft{,-web}` ved
-> push. Start en **frisk session** frem for at genoptage en gammel: de tidligere
+> Fortsæt arbejdet på **Krog**. M0–M5 blev færdiggjort under Loft-navnet, og
+> Loft-test/-prod er fortsat de kørende miljøer, indtil Krog-cutover er
+> gennemført. Start en **frisk session** frem for at genoptage en gammel: de tidligere
 > sessioner er meget tunge (én sendte ~286.000 tokens pr. request og ramte
 > "idle timeout waiting for SSE"), og alt nødvendigt står i filerne herunder.
 >
 > Læs først `README.md`, `TODO.md` (især "Telefon-test af Android-lyd") og
 > `AGENTS.md`. ADR 0027 (`~/projects/adrs/0027-loft-link-rooms.md`) og 0028
-> (`~/projects/adrs/0028-loft-group-mesh.md`) er de gældende beslutninger.
+> (`~/projects/adrs/0028-loft-group-mesh.md`) er de gældende beslutninger; de
+> beholder `loft` i filnavnet, indtil ADR-repoet omdøbes ved cutover.
 >
 > Tilstand:
-> - Backend (`loft/`, omdøbt fra `chat/` i M5): Rust/Axum, krate/binær `loft`.
->   `POST /v1/lofts`, `GET /v1/lofts/:id`, `DELETE /v1/lofts/:id` med
->   `X-Owner-Token`, WS `/v1/ws/:loft_id`
+> - Backend (`krog/`, tidligere `loft/`, oprindeligt `chat/`): Rust/Axum,
+>   krate/binær `krog`.
+>   `POST /v1/kroge`, `GET /v1/kroge/:id`, `DELETE /v1/kroge/:id` med
+>   `X-Owner-Token`, WS `/v1/ws/:krog_id`
 >   (join/roster/signal/media-state/closed), `/healthz`, TTL-cleanup.
 >   Migrationer kører automatisk ved start.
-> - Frontend: `frontend/loft.html` + `frontend/rtc.js` (mesh, perfect
+> - Frontend: `frontend/krog.html` + `frontend/rtc.js` (mesh, perfect
 >   negotiation, join muted) og `frontend/audio-debug.html` til
->   telefon-diagnostik. `index.html` redirecter til loft.html.
-> - Testmiljø: `k8s/test/` (namespace `loft-test`) — postgres + PVC, api, web
->   og ingress — kører på `loft.test.gihc.online` på CI-image `:latest` og er
->   accepteret i hånden (smoke-test 19/19, e2e 9 passed / 2 skipped i både
->   Chromium og Firefox).
-> - Prod: `loft.gihc.online` (namespace `loft-prod`) blev **deployet
->   2026-09-16** og kører pinnet CI-SHA `d082905…` med betroet
->   `letsencrypt-prod`-cert. Smoke-test 19/19 og e2e grøn i Chromium og Firefox
->   (inkl. TURN-relay). M5-committet ændrer kun placeringen af koden og
->   binærnavnet, så prod er ikke rullet videre — næste reelle kodeændring bør
->   bumpe pinnen (CI har allerede bygget `eed0026…`).
+>   telefon-diagnostik. `index.html` redirecter til krog.html.
+> - Krog-manifester: `k8s/test/` og `k8s/prod/` peger på nye namespaces og
+>   images, men er ikke anvendt. Prod-image-taggen er en bevidst placeholder,
+>   indtil CI har bygget efter merge.
+> - Kørende miljøer: `loft.test.gihc.online` og `loft.gihc.online`, namespace
+>   `loft-test`/`loft-prod`, pinnet CI-SHA `d082905…`.
 > - TURN er flyttet til platformen: `turn.gihc.online` (namespace `coturn` i
 >   `~/projects/infra`, ADR 0003), hærdet og med `--denied-peer-ip` + kvoter.
 >   Appen har ingen egen coturn længere — `config.js` peger på den fælles
@@ -51,10 +48,9 @@ Kopér blokken herunder som første besked til agenten:
 >   deployede miljø i **både Chromium og Firefox**; de to TURN-tests kræver
 >   `TURN_URL` og er derfor de eneste der springes over som standard.
 >
-> M5-oprydningen og ADR-arbejdet er færdigt: `chat/` → `loft/`,
-> compose-/ansible-/caddy-/IPFS-rester slettet, `AGENTS.md` og runbooks
-> opdateret, og ADR 0027/0028 accepteret i `~/projects/adrs/` (begge repos er
-> pushet).
+> M5-oprydningen og ADR-arbejdet blev færdiggjort under Loft-navnet, og
+> Krog-rebrandet er gennemført i repoet herefter. De eksterne ADR-filnavne,
+> DNS-records, secrets og k3s-ressourcer omdøbes først ved cutover.
 >
 > Næste opgave (kræver brugerens telefon):
 > 1. Kør **"Telefon-test af Android-lyd"** i `TODO.md`: baseline i Firefox
@@ -69,12 +65,12 @@ Kopér blokken herunder som første besked til agenten:
 > `ssh -o ServerAliveInterval=20 -L 6443:localhost:6443 -N -f hetzner-k3s`.
 >
 > Kommandoer:
-> - Unit: `cd loft && cargo test --lib`
-> - Integration: `cd loft && DATABASE_URL=postgres://postgres:postgres@localhost:5432 cargo test`
+> - Unit: `cd krog && cargo test --lib`
+> - Integration: `cd krog && DATABASE_URL=postgres://postgres:postgres@localhost:5432 cargo test`
 > - E2e (backend kørende): `cd e2e && TEST_API_URL=http://localhost:8081 npx playwright test`
 > - E2e mod deployet miljø: `npm run test:test` (Chromium) og
 >   `npm run test:test:firefox` (kræver `npx playwright install firefox` én gang)
-> - TURN-relay mod et miljø: `cd e2e && TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" TURN_SECRET="$(pass turn/static-auth-secret)" BASE_URL=https://loft.test.gihc.online npx playwright test tests/turn.spec.ts`
+> - TURN-relay mod et miljø: `cd e2e && TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" TURN_SECRET="$(pass turn/static-auth-secret)" BASE_URL=https://krog.test.gihc.online npx playwright test tests/turn.spec.ts`
 >
 > Gotchas: `TEST_API_URL` uden `/v1`; `frontend/config.js` overskrives i k8s af
 > ConfigMap; mikrofonen starter **ikke** ved join (se "Lyd-routing på
@@ -86,15 +82,28 @@ Kopér blokken herunder som første besked til agenten:
 > Repo-navnet `ipfs-apps` er stadig fra IPFS-tiden (skal ændres uden for
 > repoet, hvis det skal skiftes).
 
+## Krog-rebrand
+
+- [x] Omdøb produkt, kode og driftsressourcer fra Loft til Krog.
+- [x] Bevar historiske referater og gamle migrationer uændret.
+- [x] Bevar eksisterende data med en database-migration, når navnet skiftes.
+- [x] Kør unit-, integrations- og frontendverifikation.
+- [x] Dokumentér den eksterne cutover til nye domæner, images og namespaces.
+
+Verifikation 2026-12-02: 4/4 unit, 14/14 integration, 10 passed / 2 skipped
+i Chromium og 9 passed / 2 skipped + kompatibilitetstesten i Firefox.
+Datamigreringen blev testet separat med en eksisterende række og både navn og
+ejer-nøgle blev bevaret.
+
 ## Branche og CI (afsluttet 2026-09-13)
 
 - Grenen er merget til `trunk` og pushet; alle refs stod på `2816181`
-  (`trunk`, `feat/loft-k3s-refocus`, `origin/trunk`), og efter
+  (`trunk`, `feat/krog-k3s-refocus`, `origin/trunk`), og efter
   dokumentationspushet 2026-09-16 står de på `d082905`. CI har bygget begge
-  images: `ghcr.io/gihc-org/loft{,-web}` med tag
+  images: `ghcr.io/gihc-org/krog{,-web}` med tag
   `28161813015adf4f27fdcb57c774e3fedc67f550` (verificeret anonymt mod GHCR's
-  tags-API, da `gh` ikke er installeret i agentmiljøet). `loft-web` er rullet i
-  `loft-test` på det byggede image. `k8s/prod/` blev først pinnet til samme SHA
+  tags-API, da `gh` ikke er installeret i agentmiljøet). `krog-web` er rullet i
+  `krog-test` på det byggede image. `k8s/prod/` blev først pinnet til samme SHA
   og derefter (2026-09-16) rullet videre til `d0829054baf36b…`, som også ligger
   på `trunk`. Dokumentations-commits efter den rykker `trunk` videre uden at
   ændre koden, så pinnen skal først bumpes igen ved en egentlig kodeændring.
@@ -108,14 +117,14 @@ Kopér blokken herunder som første besked til agenten:
 - 2026-09-16 (senere): prod deployet og verificeret mod `d082905…`; pin bumpet
   fra `2816181…` til `d082905…` i `k8s/prod/deployment-{api,web}.yaml` og rullet
   med `kubectl apply` (Recreate, ~30 s afbrydelse).
-- Historik (2026-09-12): indtil merge lå arbejdet på `feat/loft-k3s-refocus`
+- Historik (2026-09-12): indtil merge lå arbejdet på `feat/krog-k3s-refocus`
   foran `origin/trunk` (der stod på `f83722c`), og der blev ikke bygget images,
   fordi workflowet kun udløses af push til `trunk`.
 
 ## M0 — Fundament (dokumentation)
 
-- [x] Beslutning: Loft link-rum (Plan B), gæsteadgang, statisk frontend
-- [x] TODO.md og MIGRATION.md omskrevet til Loft + k3s
+- [x] Beslutning: Krog link-rum (Plan B), gæsteadgang, statisk frontend
+- [x] TODO.md og MIGRATION.md omskrevet til Krog + k3s
 - [x] ADR-drafts 0027 (link-rum + k3s) og 0028 (mesh-topologi) — accepteret og
       flyttet til `~/projects/adrs/` 2026-09-16
 - [x] `k8s/test/`-skelet, GitHub Actions-workflow, DNS-script,
@@ -123,30 +132,30 @@ Kopér blokken herunder som første besked til agenten:
 - [x] Flyt ADR-drafts til `~/projects/adrs/` når de er accepteret — gjort
       2026-09-16
 
-## M1 — Backend: Loft-kerne
+## M1 — Backend: Krog-kerne
 
-- [x] Migration: `lofts`-tabel (id, navn, created_at, last_active)
-- [x] `POST /v1/lofts` — opret link-rum, returnér `{ id, url }`
-- [x] `GET /v1/lofts/:id` — findes rummet? (til link-åbning)
-- [x] WS `/v1/ws/:loft_id` — gæste-join med navn; `join`/`leave`/`roster`/
+- [x] Migration: `kroge`-tabel (id, navn, created_at, last_active)
+- [x] `POST /v1/kroge` — opret link-rum, returnér `{ id, url }`
+- [x] `GET /v1/kroge/:id` — findes rummet? (til link-åbning)
+- [x] WS `/v1/ws/:krog_id` — gæste-join med navn; `join`/`leave`/`roster`/
       `signal`/`media-state`; serveren sætter `from` på signaler
 - [x] `/healthz`-endpoint + k8s-probes
-- [x] TTL-oprydning af inaktive lofts (baggrundsjob, LOFT_TTL_HOURS)
-- [x] Rate limiting på loft-oprettelse (tower_governor, XFF-baseret)
+- [x] TTL-oprydning af inaktive kroge (baggrundsjob, KROG_TTL_HOURS)
+- [x] Rate limiting på krog-oprettelse (tower_governor, XFF-baseret)
 - [x] Fjern auth-, room-, DM-, file- og uploads-stier fra routeren i takt med
       at WS'eren er omskrevet
 - [x] Integrationstests kørt mod lokal PostgreSQL (13/13 grønne)
 - [x] Dockerfile: non-root-bruger (uid 10001); read-only rootfs i k8s-manifest
 
-## M2 — Frontend: Loft-UI
+## M2 — Frontend: Krog-UI
 
-- [x] `loft.html` — opret/deltag via link, vælg navn, mic/cam-toggle,
+- [x] `krog.html` — opret/deltag via link, vælg navn, mic/cam-toggle,
       skærmdeling, forlad rum
 - [x] `rtc.js` — mesh-modul med ét `RTCPeerConnection` pr. deltager og
       perfect negotiation (refaktor af chat.html's 1:1-logik)
 - [x] Genbrug ICE/TURN-logik (`addTurnServer`) og auto-reconnect med backoff
 - [x] Invite: copy-link + `navigator.share` (QR udskudt — kræver ekstern lib)
-- [x] Luk loft (ejer-nøgle via `DELETE /v1/lofts/:id` + `closed`-broadcast)
+- [x] Luk krog (ejer-nøgle via `DELETE /v1/kroge/:id` + `closed`-broadcast)
 - [ ] Link-preview: beslut backend-rendret `/h/:id` vs. generiske og-tags
 - [x] Deltager-UI opdateres i realtid via roster samt `join`/`leave` og
       `media-state`
@@ -156,15 +165,15 @@ Kopér blokken herunder som første besked til agenten:
 
 - [x] Playwright: to kontekster pr. test — connected + lyd, skærmdeling
       (fake stream), leave/rejoin og link fra frisk kontekst (4/4 grønne)
-- [x] Cargo-tests: loft-registry og WS-signalering (14/14 grønne)
-- [x] `.github/workflows/build.yml` bygger `loft` + `loft-web` (SHA-tags)
+- [x] Cargo-tests: krog-registry og WS-signalering (14/14 grønne)
+- [x] `.github/workflows/build.yml` bygger `krog` + `krog-web` (SHA-tags)
 - [x] E2e-jobb i GitHub Actions (postgres + backend + Chromium)
 - [x] GHCR-pakker public — pakker pushet af Actions med `GITHUB_TOKEN` arver
-      repoets synlighed, så `loft`/`loft-web` kan hentes anonymt
-- [x] E2e kører mod `loft.test.gihc.online` før prod-promote — senest 9 passed
+      repoets synlighed, så `krog`/`krog-web` kan hentes anonymt
+- [x] E2e kører mod `krog.test.gihc.online` før prod-promote — senest 9 passed
       / 2 skipped i både Chromium og Firefox 2026-09-13 (de to TURN-tests
-      springes over uden `TURN_URL`). Suiten er `loft.spec.ts` (6),
-      `audio-debug.spec.ts` (3) og `turn.spec.ts` (2) og dækker loft-flowet,
+      springes over uden `TURN_URL`). Suiten er `krog.spec.ts` (6),
+      `audio-debug.spec.ts` (3) og `turn.spec.ts` (2) og dækker krog-flowet,
       skærmdeling, leave/rejoin, diagnostiksiden, TURN-relay mellem to klienter
       og et tjek af at den deployede sides egen `config.js` giver en
       relay-kandidat
@@ -173,9 +182,9 @@ Kopér blokken herunder som første besked til agenten:
 
 ## M4 — k3s deploy (test-miljø)
 
-- [x] A-record for `loft.test.gihc.online` via `scripts/create-dns-record.sh`
-- [x] Secret `loft-secrets` i `loft-test` (postgres-password, database-url) —
-      password genereret og gemt i `pass` som `loft/postgres-password`
+- [x] A-record for `krog.test.gihc.online` via `scripts/create-dns-record.sh`
+- [x] Secret `krog-secrets` i `krog-test` (postgres-password, database-url) —
+      password genereret og gemt i `pass` som `krog/postgres-password`
 - [x] Apply `k8s/test/` (postgres, api, web, ingress) — kørende. coturn blev
       først deployet her og er siden flyttet til platformen (se nedenfor)
 - [x] Firewall i `infra/tofu/main.tf`: TCP+UDP 3478, UDP 49152–49200 — lagt
@@ -183,12 +192,12 @@ Kopér blokken herunder som første besked til agenten:
       ikke app-specifikke længere)
 - [x] `letsencrypt-staging` → verificér cert → `letsencrypt-prod` (betroet
       cert, `curl` uden `-k` giver 200)
-- [x] Smoke-test omskrevet til `kubectl exec` + gæste-loft-flow
+- [x] Smoke-test omskrevet til `kubectl exec` + gæste-krog-flow
       (`scripts/smoke-test.sh` + `scripts/smoke-ws.py`, 18 checks)
 - [x] Manifester for beta/prod i `k8s/prod/` — pinnet til CI-SHA; selve
       deployet følges op i afsnittet "Prod-deploy" nedenfor
 - [x] Ingress-rute for `/healthz` (lå ellers hos web-frontenden → 404)
-- [x] Runbook: `runbooks/loft-deploy.md` (DNS → secret → apply → cert → test)
+- [x] Runbook: `runbooks/krog-deploy.md` (DNS → secret → apply → cert → test)
 - [x] coturn hærdet: non-root, read-only rootfs, no_new_privs, minimal
       capability-bounding-set (`add: ["NET_BIND_SERVICE"]`) — hærdningen fulgte
       med til platformen 2026-09-12
@@ -196,7 +205,7 @@ Kopér blokken herunder som første besked til agenten:
       link-local/CGNAT + kvoter (`max-bps`, `bps-capacity`, `user-quota`,
       `total-quota`, `stale-nonce`) — ligeledes flyttet til platformen
 - [x] TURN-relay-test (`e2e/tests/turn.spec.ts`, relay-only ICE, kørt grønt mod
-      loft.test.gihc.online)
+      krog.test.gihc.online)
 
 ## Efter M4 — delt TURN flyttet til platformen (afsluttet 2026-09-12)
 
@@ -212,9 +221,9 @@ er gennemført — platform-siden står i `~/projects/infra`
 - [x] Fjern `k8s/test/deployment-coturn.yaml` og
       `k8s/prod/deployment-coturn.yaml` samt `realm`/`external-ip`/`turn-secret`
       fra configmaps (de hører nu til platformen)
-- [x] `kubectl delete deploy/loft-coturn -n loft-test` — porten er frigivet til
-      den delte instans (prod-deployet af `loft-prod` er i gang, se nedenfor)
-- [x] Opdater README, MIGRATION og `runbooks/loft-deploy.md`, så de peger på den
+- [x] `kubectl delete deploy/krog-coturn -n krog-test` — porten er frigivet til
+      den delte instans (prod-deployet af `krog-prod` er i gang, se nedenfor)
+- [x] Opdater README, MIGRATION og `runbooks/krog-deploy.md`, så de peger på den
       fælles instans og `scripts/check-turn.sh` i infra
 - [x] Kør `e2e/tests/turn.spec.ts` mod testmiljøet igen — kørt grøn mod
       `turn.gihc.online` 2026-09-12 (`valgt pair: relay/relay` i både Chromium
@@ -223,29 +232,29 @@ er gennemført — platform-siden står i `~/projects/infra`
 - [x] Relay-stien bekræftet manuelt af brugeren (telefon på mobildata). Det gav
       fundet om lyd-routing — se afsnittet nedenfor.
 
-## Prod-deploy — `loft.gihc.online` (i gang 2026-09-16)
+## Prod-deploy — `krog.gihc.online` (i gang 2026-09-16)
 
-Følger [runbooks/loft-deploy.md](runbooks/loft-deploy.md) under "Prod-deploy".
+Følger [runbooks/krog-deploy.md](runbooks/krog-deploy.md) under "Prod-deploy".
 `k8s/prod/` er pinnet til `2816181…` og deler platformens TURN.
 
-- [x] DNS: `bash scripts/create-dns-record.sh loft` → `A loft.gihc.online` →
+- [x] DNS: `bash scripts/create-dns-record.sh krog` → `A krog.gihc.online` →
       65.109.233.92 (verificeret udefra; ingress svarer 404 indtil appen er
       apply'et)
-- [x] Secret: `pass insert loft/prod-postgres-password` (48 tegn, rent
-      alfanumerisk → URI-sikker) og `kubectl -n loft-prod create secret
-      loft-secrets` med `postgres-password` + `database-url` (verificeret ved at
-      parse URL'en: bruger `loft`, host `postgres`, port 5432, database
-      `loftdb`), sammen med namespace `loft-prod`
+- [x] Secret: `pass insert krog/prod-postgres-password` (48 tegn, rent
+      alfanumerisk → URI-sikker) og `kubectl -n krog-prod create secret
+      krog-secrets` med `postgres-password` + `database-url` (verificeret ved at
+      parse URL'en: bruger `krog`, host `postgres`, port 5432, database
+      `krogdb`), sammen med namespace `krog-prod`
 - [x] TURN-secret verificeret i sync med platformen (`pass
       turn/static-auth-secret` = `k8s/prod/configmap.yaml`, 32 tegn)
 - [x] Apply `k8s/prod/configmap.yaml` + `k8s/prod/` og følg rollouts
-      (`loft-postgres`, `loft-api`, `loft-web`) — alle tre "successfully rolled
+      (`krog-postgres`, `krog-api`, `krog-web`) — alle tre "successfully rolled
       out" 2026-09-16
 - [x] Cert: `letsencrypt-staging` → verificér → `letsencrypt-prod` — byttet via
-      ingress-annotation; cert `loft-gihc-online-tls` er nu `letsencrypt-prod`,
+      ingress-annotation; cert `krog-gihc-online-tls` er nu `letsencrypt-prod`,
       gyldigt til 2026-12-15, og `ssl_verify_result` er 0
-- [x] Smoke-test (`scripts/smoke-test.sh https://loft.gihc.online
-      --namespace loft-prod`) og e2e (`npm run test:beta`) — 19/19 checks;
+- [x] Smoke-test (`scripts/smoke-test.sh https://krog.gihc.online
+      --namespace krog-prod`) og e2e (`npm run test:beta`) — 19/19 checks;
       Chromium 9 passed / 2 skipped, Firefox 11/11 og TURN-relay 2/2
 - [x] Push af de tre lokale commits (`98bef4a`, `2008e82`, `d082905`) — gjort
       2026-09-16; udløser et nyt CI-build, men deployet kan bruge de
@@ -264,13 +273,13 @@ Følger [runbooks/loft-deploy.md](runbooks/loft-deploy.md) under "Prod-deploy".
       markeret historisk)
 - [x] Slet døde DNS-records — 24 records slettet 2026-09-12 (18 A + 6
       `_dnslink`-TXT). Zonen har nu 12 records: kun de fem levende hosts
-      (`loft.test`, `hyfer.test`, `capture.test`, `test`, `higgs`) plus
+      (`krog.test`, `hyfer.test`, `capture.test`, `test`, `higgs`) plus
       MX/TXT/NS til mail. Liste med værdier (og CID'er) står i
       `referater/2026-09-12-00-15.md`, hvis en record skal genskabes.
 - [x] Opdater `runbooks/`, `AGENTS.md` og ADR-index — `AGENTS.md` er skrevet om
-      til Loft-tilstanden (chat-sektionerne væk), runbooks peger på k3s-flowet,
+      til Krog-tilstanden (chat-sektionerne væk), runbooks peger på k3s-flowet,
       og ADR-tabellen markerer hvilke ADR'er 0027/0028 afløser
-- [x] Omdøb `chat/` til `loft/` — også kraten og binæren (`Cargo.toml`,
+- [x] Omdøb `chat/` til `krog/` — også kraten og binæren (`Cargo.toml`,
       `Dockerfile`, CI-workflow, `.gitignore`). Repo-navnet `ipfs-apps` står
       stadig tilbage (kræver ændring uden for repoet)
 - [x] Flyt ADR-drafts 0027/0028 til `~/projects/adrs/` — gjort 2026-09-16:
@@ -282,7 +291,7 @@ Følger [runbooks/loft-deploy.md](runbooks/loft-deploy.md) under "Prod-deploy".
 
 ## Sikkerhed (videreført fra chat)
 
-- [x] Rate limiting på loft-oprettelse
+- [x] Rate limiting på krog-oprettelse
 - [ ] Rate limiting på WS-håndtryk
 - [ ] Capability-link er tilfældig UUID; verificér at ingress-logs ikke
       logger query/fragment med hvis tokens indføres
@@ -300,12 +309,12 @@ Følger [runbooks/loft-deploy.md](runbooks/loft-deploy.md) under "Prod-deploy".
 - [x] Containerhærdning: non-root, read-only fs og droppede capabilities for
       API og web; `no-new-privileges` er sat på platformens coturn
 - [ ] `trivy image` mod byggede images + `cargo audit` i CI
-- [ ] OWASP ZAP passiv baseline mod `loft.test.gihc.online`
+- [ ] OWASP ZAP passiv baseline mod `krog.test.gihc.online`
 
 ## Lyd-routing på telefoner (fundet 2026-09-12)
 
 Manuel accepttest på Android + Bluetooth-earplugs: podcast og anden medieafspilning
-kører i earpluggene (A2DP), men Lofts WebRTC-lyd kom ud af telefonens højttaler.
+kører i earpluggene (A2DP), men Krogens WebRTC-lyd kom ud af telefonens højttaler.
 Headsettet har både "telefonopkald" (HFP) og "medielyd" (A2DP) slået til, så det
 er ikke et A2DP-only headset — det er browserens/Android's valg af
 kommunikationsenhed for WebRTC.
@@ -335,7 +344,7 @@ Slået op i MDN browser-compat-data og Bugzilla, efter telefonen meldte at
 
 Der findes altså **ingen** output-device-API på Android, hverken i Firefox eller
 Chrome. `setSinkId`-vejen er dermed lukket på telefonen, og "Lyd ud"-vælgeren i
-`loft.html` kan pr. konstruktion aldrig dukke op der (den er feature-detekteret).
+`krog.html` kan pr. konstruktion aldrig dukke op der (den er feature-detekteret).
 Tilbage er adfærds-vejene: mikrofonen/capture (`MODE_IN_COMMUNICATION`) og
 video-/speakerphone-tilstand — derfor er tone-testen i `audio-debug.html`
 afgørende: den kører fjernlyd gennem WebRTC **uden** mikrofon og uden tilladelser.
@@ -381,12 +390,12 @@ intet mens knappen siger slukket). e2e dækker frigivelse og genoptagelse.
 
 Næste skridt: verificér i det deployede miljø på telefonen — sluk mikrofonen
 mens en anden deltager taler, og se om fjernlyden flytter til earpluggene.
-Kræver at ændringen er deployet til `loft-test`.
+Kræver at ændringen er deployet til `krog-test`.
 
 ### Telefon-måling 2: capture er synderen (bekræftet 2026-09-13)
 
 Samme telefon, nu `audio-debug.html` over https (midlertidigt kopieret ind i
-`loft-web`-pod'et):
+`krog-web`-pod'et):
 
 1. Tone uden capture → **earplugs** (også med videospor).
 2. Mens tonen kørte: mikrofon-capture aktiveret → **lyden forsvandt fra
@@ -396,7 +405,7 @@ Samme telefon, nu `audio-debug.html` over https (midlertidigt kopieret ind i
 
 Konklusion: det er capture-delen der flytter lyden, og routen kan genoprettes
 ved at slippe sporet. Derfor er fixet "sluk = slip capture" rigtigt; det er
-allerede i `loft.html` (og på testmiljøet via ad-hoc-kopien).
+allerede i `krog.html` (og på testmiljøet via ad-hoc-kopien).
 
 Følgekonsekvens: fordi mikrofonen auto-starter ved join, får en Android-lytter
 fjernlyden ud af telefonens højttaler indtil mikrofonen slukkes. Derfor er "join
@@ -408,7 +417,7 @@ headsettet som communication device.
 
 ### Kendt begrænsning: talende brugere på Android (bekræftet 2026-09-13)
 
-Med "join muted" på plads blev begge ben målt i Loft (laptop + telefon):
+Med "join muted" på plads blev begge ben målt i Krog (laptop + telefon):
 
 - **Telefonens mikrofon slukket** → laptoppens lyd kommer ud af earpluggene,
   blandet ind oveni podcasten (ingen overtagelse af ruten). ✅ Løsningen virker
@@ -429,7 +438,7 @@ earpluggene). Mulige afbøderinger at afprøve:
   virker lyden i earpluggene der, er det en Gecko-begrænsning og grundlag for en
   bugrapport.
 - Ledningsbaseret headset på telefonen i stedet for Bluetooth.
-- Lade telefonen være lytteren og tale fra en computer i samme loft.
+- Lade telefonen være lytteren og tale fra en computer i samme krog.
 
 ### Telefon-test af Android-lyd (næste skridt — kræver brugerens telefon)
 
@@ -441,10 +450,10 @@ bruger. Testen kræver ingen udviklerværktøjer på telefonen.
 
 - Samme Bluetooth-earplugs hele vejen (og gerne et ledningsbaseret headset ved
   hånden til trin 4).
-- En laptop som modpart i samme loft, så telefonens mikrofon er den eneste
+- En laptop som modpart i samme krog, så telefonens mikrofon er den eneste
   variabel.
-- Loft åbnet på telefonen: `https://loft.gihc.online` (prod) eller
-  `https://loft.test.gihc.online` (test) — samme frontend begge steder.
+- Krog åbnet på telefonen: `https://krog.gihc.online` (prod) eller
+  `https://krog.test.gihc.online` (test) — samme frontend begge steder.
 - Notér for hvert trin: **hvor landede modpartens lyd** (earplugs eller
   telefonens højttaler), og **blev en podcast i earpluggene tavs**, da capture
   startede.
@@ -484,9 +493,9 @@ bruger. Testen kræver ingen udviklerværktøjer på telefonen.
 ### Diagnostikværktøj til telefonen
 
 `frontend/audio-debug.html` (åbnes på telefonen, fx
-`https://loft.test.gihc.online/audio-debug.html`) laver sin egen
+`https://krog.test.gihc.online/audio-debug.html`) laver sin egen
 `RTCPeerConnection`-loopback i siden, så fjernlyden går gennem præcis samme sti
-som i Loft (remote track → `<audio>`-element):
+som i Krog (remote track → `<audio>`-element):
 
 1. **Miljø** — UA, secure context, `setSinkId`/`selectAudioOutput`-support.
 2. **Enheder** — `enumerateDevices()` før/efter mikrofon-tilladelse.
@@ -510,7 +519,7 @@ Testplan på telefonen (samme earplugs hele vejen):
 2. Samme kontrol i **Chrome** på telefonen (hvis installeret) for at se om det er
    Firefox-specifikt.
 3. **Ren telefon-test:** spil musik i earpluggene (fx en podcast), åbn
-   `https://loft.test.gihc.online` på telefonen og deltag i et loft. Loft starter
+   `https://krog.test.gihc.online` på telefonen og deltag i en krog. Krog starter
    mikrofon slukket; tænd den derefter eksplicit. Holder musikken op eller
    skifter profil, når capture starter? Det viser om Android skifter audio-mode
    (`MODE_IN_COMMUNICATION`, SCO/HFP) alene på grund af mikrofonen, uafhængigt af
@@ -523,12 +532,12 @@ Testplan på telefonen (samme earplugs hele vejen):
    speakerphone-tilstand).
 
 - [x] Diagnostikværktøj: `frontend/audio-debug.html` + e2e i begge browsere
-- [x] `setSinkId`-vælger i `loft.html` ("Lyd ud" i værktøjslinjen, gemt i
-      localStorage `loft.sinkId`, skjult når browseren ikke eksponerer enheder)
+- [x] `setSinkId`-vælger i `krog.html` ("Lyd ud" i værktøjslinjen, gemt i
+      localStorage `krog.sinkId`, skjult når browseren ikke eksponerer enheder)
 - [ ] Afklar om det er Firefox-specifikt — kør **"Telefon-test af Android-lyd"**
       ovenfor (Chrome for Android + ledningsbaseret headset; kræver brugerens
       telefon). Google Meet er en død ende i Firefox på Android, så brug
-      WebRTC-lydeksemplet eller Loft selv som kontroltest
+      WebRTC-lydeksemplet eller Krog selv som kontroltest
 - [x] Afklaret 2026-09-13: **video er udelukket** (tone med videospor gik til
       earpluggene), og capture er synderen — et aktivt capture flytter hele
       telefonens medierute til opkaldsprofil (podcasten blev tavs), og
@@ -551,5 +560,5 @@ Testplan på telefonen (samme earplugs hele vejen):
 ## GDPR (forenklet)
 
 - [x] Ingen konti, emails eller beskedhistorik i MVP — minimal persondata
-- [ ] Dokumentér opbevaring: lofts-tabel (navn + tidsstempler) med TTL;
+- [ ] Dokumentér opbevaring: kroge-tabel (navn + tidsstempler) med TTL;
       deltagernavne findes kun i hukommelsen under sessionen

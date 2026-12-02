@@ -1,21 +1,21 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: loft-web
-  namespace: loft-test
+  name: krog-web
+  namespace: krog-test
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: loft-web
+      app: krog-web
   template:
     metadata:
       labels:
-        app: loft-web
+        app: krog-web
     spec:
       containers:
-        - name: loft-web
-          image: ghcr.io/gihc-org/loft-web:latest
+        - name: krog-web
+          image: ghcr.io/gihc-org/krog-web:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 80
@@ -48,4 +48,4 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: loft-config
+            name: krog-config

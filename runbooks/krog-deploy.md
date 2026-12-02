@@ -1,12 +1,60 @@
-# Deploy af Loft-testmiljøet (M4)
+# Deploy af Krog-testmiljøet (M4)
 
-Runbook for `loft.test.gihc.online` på k3s-clusteret. Manifesterne ligger i
+Runbook for `krog.test.gihc.online` på k3s-clusteret. Manifesterne ligger i
 [k8s/test/](../k8s/test/README.md) og deployes manuelt — app-repoet ejer dem,
 platformen (ingress-nginx, cert-manager, local-path, firewall) ejes af
 `~/projects/infra`.
 
+Status: Krog-manifesterne er ikke deployet. `loft.test.gihc.online` og
+`loft.gihc.online` er fortsat de kørende miljøer, indtil cutoveren nedenfor er
+gennemført.
+
 Trin 1–3 kræver adgang uden for dette repo (VPS, `pass`, `infra/tofu`). Spørg
 brugeren før de køres.
+
+## Cutover og dataflytning
+
+1. Merge rebrand-branchen, og lad CI bygge `ghcr.io/gihc-org/krog{,-web}`.
+2. Erstat `krog-rebrand-pending` med det immutable SHA-tag i
+   `k8s/prod/deployment-api.yaml` og `deployment-web.yaml`.
+3. Test den fulde kæde i `krog-test`, før prod oprettes.
+4. Bevar Loft-proddata ved at tage et dump, mens gamle `loft-api` er stoppet:
+
+   ```bash
+   kubectl -n loft-prod scale deploy/loft-api --replicas=0
+   kubectl -n loft-prod exec deploy/loft-postgres -- \
+     pg_dump -U loft -d loftdb -Fc > /tmp/loft-before-krog.dump
+   ```
+
+5. Opret kun Postgres-delen af Krog først:
+
+   ```bash
+   kubectl apply -f k8s/prod/namespace.yaml
+   kubectl apply -f k8s/prod/configmap.yaml
+   kubectl apply -f k8s/prod/pvc-postgres.yaml
+   kubectl apply -f k8s/prod/deployment-postgres.yaml
+   kubectl apply -f k8s/prod/service-postgres.yaml
+   kubectl -n krog-prod rollout status deploy/krog-postgres --timeout=180s
+   ```
+
+6. Genskab dumpet i den nye database. `_sqlx_migrations` følger med indtil
+   version 0007, så Krog-API'ets opstart kører `0008_rename_lofts_to_kroge.sql`
+   og omdøber tabellen uden at miste rækker:
+
+   ```bash
+   kubectl -n krog-prod exec -i deploy/krog-postgres -- \
+     pg_restore -U krog -d krogdb --clean --if-exists --no-owner --no-privileges \
+     < /tmp/loft-before-krog.dump
+   ```
+
+7. Apply resten af `k8s/prod/`, og verificér Krog på det nye domæne, mens det
+   gamle Loft-miljø stadig er tilgængeligt som rollback.
+8. Først derefter skiftes delte links, og de gamle Loft-ressourcer nedtages.
+
+Testmiljøet kan oprettes uden datakopi. Prod må ikke apply'es med
+`krog-rebrand-pending`, og cutoveren er ikke færdig, før smoke-test og e2e er
+grønne på `krog.gihc.online`. Hvis Krog ikke består verifikationen, startes
+Loft igen med `kubectl -n loft-prod scale deploy/loft-api --replicas=1`.
 
 ## 0. Forudsætninger
 
@@ -24,9 +72,9 @@ GHCR-pakkerne gjort public første gang — ellers kræver pod'erne
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  https://ghcr.io/v2/gihc-org/loft/tags/list          # 401 = privat pakke
+  https://ghcr.io/v2/gihc-org/krog/tags/list          # 401 = privat pakke
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  https://ghcr.io/v2/gihc-org/loft-web/tags/list
+  https://ghcr.io/v2/gihc-org/krog-web/tags/list
 ```
 
 Deploy med et SHA-tag i stedet for `latest` giver rollback-mulighed (se
@@ -36,10 +84,10 @@ afsnittet Rollback).
 
 ```bash
 bash scripts/create-dns-record.sh                  # idempotent, bruger pass simply/*
-dig +short loft.test.gihc.online                   # → 65.109.233.92
+dig +short krog.test.gihc.online                   # → 65.109.233.92
 ```
 
-Scriptet opretter `A loft.test` hos Simply.com. TTL er 3600, og serverens
+Scriptet opretter `A krog.test` hos Simply.com. TTL er 3600, og serverens
 resolver er allerede rettet, så cert-manager's self-check slår hurtigt igennem.
 
 ## 2. TURN (platformens delte tjeneste)
@@ -63,11 +111,11 @@ Det betyder for deployet her:
   allerede åbne i `platform-firewall` — der er ingen "åbn"-kommando her.
 - Misbrugsbeskyttelsen (kvoter og `--denied-peer-ip`) ligger i platformens
   `k8s/coturn/`-manifest. `TURN_SECRET` er reelt offentlig (den udleveres til
-  browseren), så kvoterne er modvægten — de skal hæves i infra, hvis loftene
+  browseren), så kvoterne er modvægten — de skal hæves i infra, hvis krogene
   vokser (hver peer-forbindelse i meshen bruger én allocation).
 - Platformen verificeres app-uafhængigt med `~/projects/infra/scripts/check-turn.sh`.
 
-## 3. Secret `loft-secrets`
+## 3. Secret `krog-secrets`
 
 ```bash
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/gihc.yml}"
@@ -77,19 +125,19 @@ kubectl apply -f k8s/test/namespace.yaml
 # Brug et URI-sikkert alfabet — koden indlejres i DATABASE_URL nedenfor
 # (se "Kendte faldgruber").
 PG_PASS="$(openssl rand -hex 24)"
-printf '%s' "$PG_PASS" | pass insert -m loft/postgres-password
+printf '%s' "$PG_PASS" | pass insert -m krog/postgres-password
 
 # Idempotent oprettelse (kubectl create secret er ikke idempotent alene).
-kubectl -n loft-test create secret generic loft-secrets \
+kubectl -n krog-test create secret generic krog-secrets \
   --from-literal=postgres-password="$PG_PASS" \
-  --from-literal="database-url=postgres://loft:${PG_PASS}@postgres:5432/loftdb" \
+  --from-literal="database-url=postgres://krog:${PG_PASS}@postgres:5432/krogdb" \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 Ved senere deploys hentes koden fra `pass` i stedet:
 
 ```bash
-PG_PASS="$(pass loft/postgres-password)"
+PG_PASS="$(pass krog/postgres-password)"
 ```
 
 ## 4. Apply manifesterne
@@ -97,13 +145,13 @@ PG_PASS="$(pass loft/postgres-password)"
 ```bash
 kubectl apply -f k8s/test/configmap.yaml
 kubectl apply -f k8s/test/
-kubectl -n loft-test rollout status deploy/loft-postgres --timeout=180s
-kubectl -n loft-test rollout status deploy/loft-api --timeout=180s
-kubectl -n loft-test rollout status deploy/loft-web --timeout=180s
-kubectl -n loft-test get pods,svc,ingress
+kubectl -n krog-test rollout status deploy/krog-postgres --timeout=180s
+kubectl -n krog-test rollout status deploy/krog-api --timeout=180s
+kubectl -n krog-test rollout status deploy/krog-web --timeout=180s
+kubectl -n krog-test get pods,svc,ingress
 ```
 
-`loft-postgres` bruger `Recreate` (PVC), og API'et kører med én replica fordi
+`krog-postgres` bruger `Recreate` (PVC), og API'et kører med én replica fordi
 deltagere og rums-kanaler er in-memory — rolling updates ville droppe
 WebSocket-forbindelser. TURN-pod'en er flyttet til platformen (se trin 2).
 
@@ -116,34 +164,34 @@ Manifesterne starter med `cert-manager.io/cluster-issuer: letsencrypt-staging`
 for ikke at ramme Let's Encrypts produktions-rate-limits.
 
 ```bash
-kubectl -n loft-test wait --for=condition=Ready \
-  certificate/loft-test-gihc-online-tls --timeout=300s
+kubectl -n krog-test wait --for=condition=Ready \
+  certificate/krog-test-gihc-online-tls --timeout=300s
 
 # Staging-certet er ikke betroet af browseren → -k
-curl -sk -o /dev/null -w '%{http_code}\n' https://loft.test.gihc.online/healthz
+curl -sk -o /dev/null -w '%{http_code}\n' https://krog.test.gihc.online/healthz
 
 # Skift til prod-issueren (samme secret-navn → cert-manager re-issuer).
-kubectl -n loft-test annotate ingress loft --overwrite \
+kubectl -n krog-test annotate ingress krog --overwrite \
   cert-manager.io/cluster-issuer=letsencrypt-prod
-kubectl -n loft-test wait --for=condition=Ready \
-  certificate/loft-test-gihc-online-tls --timeout=300s
+kubectl -n krog-test wait --for=condition=Ready \
+  certificate/krog-test-gihc-online-tls --timeout=300s
 
 # Verificér at kæden er betroet (ssl_verify_result 0)
 curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' \
-  https://loft.test.gihc.online/healthz
+  https://krog.test.gihc.online/healthz
 ```
 
 Hvis certifikatet ikke bliver re-issued efter annotationsskiftet:
 
 ```bash
-kubectl -n loft-test delete certificate loft-test-gihc-online-tls   # genskabes af ingress-shim
+kubectl -n krog-test delete certificate krog-test-gihc-online-tls   # genskabes af ingress-shim
 ```
 
 ## 6. Verifikation
 
 ```bash
-# Gæste-loft-flowet (REST + WebSocket + luk med ejer-nøgle + DB-række væk)
-bash scripts/smoke-test.sh https://loft.test.gihc.online --namespace loft-test
+# Gæste-krog-flowet (REST + WebSocket + luk med ejer-nøgle + DB-række væk)
+bash scripts/smoke-test.sh https://krog.test.gihc.online --namespace krog-test
 
 # Playwright mod det deployede miljø (rigtige MediaStreams, falske enheder)
 cd e2e && npm run test:test
@@ -154,7 +202,7 @@ cd e2e && npm run test:test:firefox
 # TURN-relay (relay-only ICE, to browser-kontekster gennem platformens coturn)
 cd e2e && TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" \
   TURN_SECRET="$(pass turn/static-auth-secret)" \
-  BASE_URL=https://loft.test.gihc.online npx playwright test tests/turn.spec.ts
+  BASE_URL=https://krog.test.gihc.online npx playwright test tests/turn.spec.ts
 ```
 
 `scripts/smoke-ws.py` forbinder to WebSocket-gæster og tjekker roster,
@@ -167,16 +215,16 @@ typen `relay`, eller hvis data ikke kommer begge veje. Den skal køres fra en
 maskine med DNS- og UDP-adgang — i CI springes den over.
 
 `tests/turn.spec.ts` har desuden en test der bruger den **deployede sides egen**
-`config.js` (via `loft.html`s `buildIceServers()`) og kræver en relay-kandidat.
-De øvrige loft-tests stubber `config.js` med tom TURN, så uden den ville en
+`config.js` (via `krog.html`s `buildIceServers()`) og kræver en relay-kandidat.
+De øvrige krog-tests stubber `config.js` med tom TURN, så uden den ville en
 forkert `TURN_URL` i `configmap.yaml` først vise sig for en rigtig bruger.
 
 ## 7. Rollback
 
 ```bash
-kubectl -n loft-test set image deploy/loft-api \
-  loft-api=ghcr.io/gihc-org/loft:<forrige-sha>
-kubectl -n loft-test rollout status deploy/loft-api
+kubectl -n krog-test set image deploy/krog-api \
+  krog-api=ghcr.io/gihc-org/krog:<forrige-sha>
+kubectl -n krog-test rollout status deploy/krog-api
 ```
 
 `Recreate`-strategien betyder et kort afbrudt forløb; frontendens
@@ -185,11 +233,11 @@ auto-reconnect dækker WebSocket-nedbruddet.
 ## 8. Nedtagning / oprydning
 
 ```bash
-kubectl delete namespace loft-test      # sletter PVC, cert og ingress med
+kubectl delete namespace krog-test      # sletter PVC, cert og ingress med
 ```
 
 DNS-recorden og `pass`-nøglen skal ryddes manuelt (henholdsvis Simply.com og
-`pass rm loft/postgres-password`). Det hører til M5-oprydningen sammen med de
+`pass rm krog/postgres-password`). Det hører til M5-oprydningen sammen med de
 gamle chat-records.
 
 ## Kendte faldgruber
@@ -211,12 +259,12 @@ gamle chat-records.
 - **Browserens ICE-stak bruger ikke `--host-resolver-rules`** til TURN/STUN:
   kan din maskine ikke slå værtsnavnet op, så kør relay-testen med TURN på IP
   (`turn:65.109.233.92:3478?transport=udp`).
-- **Ingress-logs**: loft-id'et er adgangsnøglen, så del aldrig fulde URL'er
+- **Ingress-logs**: krog-id'et er adgangsnøglen, så del aldrig fulde URL'er
   med `id=`-parameteren i fejlrapporter.
 
 - **Postgres-adgangskoden skal være URI-sikker.** Den bruges både som
   `POSTGRES_PASSWORD` og indlejret i
-  `database-url=postgres://loft:<kode>@postgres:5432/loftdb`, så tegnene
+  `database-url=postgres://krog:<kode>@postgres:5432/krogdb`, så tegnene
   `/ ? # % @ :` og mellemrum skal percent-encodes — eller undgås helt.
   `openssl rand -base64 24` rammer `/` med ca. 1/3 sandsynlighed og brækker
   dermed URL'en, så brug `openssl rand -hex 24` (kun `0-9a-f`). Vil du have
@@ -224,38 +272,42 @@ gamle chat-records.
   i `database-url`. Postgres selv har ingen begrænsning på tegnene; grænsen
   ligger i URI'en, shell-quotingen og `kubectl --from-literal`.
 
-## Prod-deploy (`loft.gihc.online`)
+## Prod-deploy (`krog.gihc.online`)
 
-Samme kæde som test (trin 0–8), men i namespace `loft-prod` og med egne
+Samme kæde som test (trin 0–8), men i namespace `krog-prod` og med egne
 secrets. Manifesterne ligger klar i [k8s/prod/](../k8s/prod/README.md) og
 deployes **først efter** at testmiljøet er accepteret i hånden.
 
-Status: **gennemført 2026-09-16**. Rækkefølgen nedenfor er den der blev kørt:
-configmap → resten af `k8s/prod/` → rollouts → cert (staging → verificér →
-`letsencrypt-prod`) → smoke-test → e2e. Resultaterne står i
+Status: **ikke gennemført**. Rækkefølgen er namespace og Postgres → datakopi →
+resten af `k8s/prod/` → rollouts → cert (staging → verificér →
+`letsencrypt-prod`) → smoke-test → e2e. Resultaterne skal føres ind i
 [k8s/prod/README.md](../k8s/prod/README.md#status).
 
 Forskelle fra test:
 
 ```bash
 # 1. DNS — samme script, andet record-navn
-bash scripts/create-dns-record.sh loft          # → loft.gihc.online
+bash scripts/create-dns-record.sh krog          # → krog.gihc.online
 
 # 2. Eget postgres-password (må ikke deles med test)
 PROD_PG_PASS="$(openssl rand -hex 24)"
-printf '%s' "$PROD_PG_PASS" | pass insert -m loft/prod-postgres-password
+printf '%s' "$PROD_PG_PASS" | pass insert -m krog/prod-postgres-password
 kubectl apply -f k8s/prod/namespace.yaml
-kubectl -n loft-prod create secret generic loft-secrets \
+kubectl -n krog-prod create secret generic krog-secrets \
   --from-literal=postgres-password="$PROD_PG_PASS" \
-  --from-literal="database-url=postgres://loft:${PROD_PG_PASS}@postgres:5432/loftdb" \
+  --from-literal="database-url=postgres://krog:${PROD_PG_PASS}@postgres:5432/krogdb" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 3. Apply (configmap'en har prod-realm og et rigtigt TURN-secret)
 kubectl apply -f k8s/prod/configmap.yaml
-kubectl apply -f k8s/prod/
+kubectl apply -f k8s/prod/deployment-api.yaml
+kubectl apply -f k8s/prod/deployment-web.yaml
+kubectl apply -f k8s/prod/ingress.yaml
+kubectl apply -f k8s/prod/service-api.yaml
+kubectl apply -f k8s/prod/service-web.yaml
 
-# 4. Cert: staging → verificér → prod-issuer (som trin 5, men i loft-prod)
-kubectl -n loft-prod annotate ingress loft --overwrite \
+# 4. Cert: staging → verificér → prod-issuer (som trin 5, men i krog-prod)
+kubectl -n krog-prod annotate ingress krog --overwrite \
   cert-manager.io/cluster-issuer=letsencrypt-prod
 ```
 
@@ -263,17 +315,17 @@ kubectl -n loft-prod annotate ingress loft --overwrite \
 `deployment-web.yaml` (ikke `:latest`), så prod ikke skifter under fødderne og
 rollback er `kubectl set image` til det forrige tag. Ved promote: erstat SHA'en
 i begge filer med det tag CI har bygget på `trunk`, og `kubectl apply -f
-k8s/prod/` (eller `kubectl -n loft-prod set image`).
+k8s/prod/` (eller `kubectl -n krog-prod set image`).
 
 Verifikation:
 
 ```bash
-bash scripts/smoke-test.sh https://loft.gihc.online --namespace loft-prod
+bash scripts/smoke-test.sh https://krog.gihc.online --namespace krog-prod
 cd e2e && npm run test:beta      # sætter BASE_URL/TEST_API_URL til prod
 # TURN-relay mod prod (samme test som test — TURN er platformens, ikke appens):
 cd e2e && TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" \
   TURN_SECRET="$(pass turn/static-auth-secret)" \
-  BASE_URL=https://loft.gihc.online npx playwright test tests/turn.spec.ts
+  BASE_URL=https://krog.gihc.online npx playwright test tests/turn.spec.ts
 ```
 
 **TURN-secretet** er platformens (`pass turn/static-auth-secret`) og står kun i
@@ -283,8 +335,8 @@ linjer og web-frontenden genstartes — coturn kører i platformen, ikke her:
 ```bash
 ~/projects/infra/scripts/turn-config.sh --config-js
 kubectl apply -f k8s/prod/configmap.yaml
-kubectl -n loft-prod rollout restart deploy/loft-web
+kubectl -n krog-prod rollout restart deploy/krog-web
 ```
 
-Rydder man testmiljøet senere, er det `kubectl delete namespace loft-test` plus
-DNS-recorden og `pass rm loft/postgres-password` — se trin 8.
+Rydder man testmiljøet senere, er det `kubectl delete namespace krog-test` plus
+DNS-recorden og `pass rm krog/postgres-password` — se trin 8.

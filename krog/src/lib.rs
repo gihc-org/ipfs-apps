@@ -16,16 +16,16 @@ use tower_governor::{
 use tower_http::cors::{Any, CorsLayer};
 
 pub use config::Config;
-pub use state::{cleanup_expired_lofts, LoftChannelMap, LoftRegistry};
+pub use state::{cleanup_expired_kroge, KrogChannelMap, KrogRegistry};
 
 /// Delt tilstand for alle handlers. `db` er en billig klonbar connection pool;
-/// loft-kanaler og deltager-registry lever i hukommelsen → præcis 1 replica.
+/// krog-kanaler og deltager-registry lever i hukommelsen → præcis 1 replica.
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
     pub config: Config,
-    pub loft_channels: LoftChannelMap,
-    pub loft_registry: LoftRegistry,
+    pub krog_channels: KrogChannelMap,
+    pub krog_registry: KrogRegistry,
 }
 
 /// Udtrækker første IP fra `X-Forwarded-For` (sat af ingress-nginx) så
@@ -53,9 +53,9 @@ impl KeyExtractor for ForwardedIpExtractor {
 pub fn build_app(state: AppState) -> Router {
     let cors = build_cors(&state.config.allowed_origin);
 
-    // Loft-oprettelse er den eneste åbne write-endpoint — rate limit for at
+    // Krog-oprettelse er den eneste åbne write-endpoint — rate limit for at
     // forhindre link-spam. Burst dækker konkurrerende e2e-workers.
-    let loft_rate_limit = Arc::new(
+    let krog_rate_limit = Arc::new(
         GovernorConfigBuilder::default()
             .per_second(1)
             .burst_size(10)
@@ -63,19 +63,19 @@ pub fn build_app(state: AppState) -> Router {
             .finish()
             .unwrap(),
     );
-    let loft_routes = Router::new()
-        .route("/lofts", post(routes::lofts::create))
+    let krog_routes = Router::new()
+        .route("/kroge", post(routes::kroge::create))
         .layer(GovernorLayer {
-            config: loft_rate_limit,
+            config: krog_rate_limit,
         });
 
     let v1 = Router::new()
-        .merge(loft_routes)
+        .merge(krog_routes)
         .route(
-            "/lofts/:id",
-            get(routes::lofts::get).delete(routes::lofts::close),
+            "/kroge/:id",
+            get(routes::kroge::get).delete(routes::kroge::close),
         )
-        .route("/ws/:loft_id", get(routes::lofts::ws_handler));
+        .route("/ws/:krog_id", get(routes::kroge::ws_handler));
 
     Router::new()
         .nest("/v1", v1)
@@ -93,7 +93,7 @@ pub fn build_cors(allowed_origin: &str) -> CorsLayer {
     let headers = [
         axum::http::header::AUTHORIZATION,
         axum::http::header::CONTENT_TYPE,
-        // Custom header brugt af DELETE /v1/lofts/:id (luk loft)
+        // Custom header brugt af DELETE /v1/kroge/:id (luk krog)
         axum::http::header::HeaderName::from_static("x-owner-token"),
     ];
 

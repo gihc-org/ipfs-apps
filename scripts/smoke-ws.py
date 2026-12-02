@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""WebSocket-delen af Loft-smoke-testen.
+"""WebSocket-delen af Krog-smoke-testen.
 
-Forbinder to gæster til samme loft og verificerer protokollen fra README:
+Forbinder to gæster til samme krog og verificerer protokollen fra README:
 join → roster, join-broadcast, media-state/signal med server-stemplet `from`,
 at signaler til ukendte modtagere droppes, og at leave annonceres.
 
 Brug:
-    python3 scripts/smoke-ws.py <ws_origin> <loft_id> [--insecure]
-    python3 scripts/smoke-ws.py wss://loft.test.gihc.online <id> \
-        --connect-ip 65.109.233.92 --sni loft.test.gihc.online
+    python3 scripts/smoke-ws.py <ws_origin> <krog_id> [--insecure]
+    python3 scripts/smoke-ws.py wss://krog.test.gihc.online <id> \
+        --connect-ip 65.109.233.92 --sni krog.test.gihc.online
 
-<ws_origin> er origin uden path, fx `wss://loft.test.gihc.online`.
+<ws_origin> er origin uden path, fx `wss://krog.test.gihc.online`.
 `--connect-ip` bruges når A-recorden endnu ikke er slået igennem i den lokale
 resolver: der forbindes til IP'en, mens SNI og certifikat-verifikation stadig
 bruger værtsnavnet (`--sni`, default værtsnavnet fra origin).
@@ -119,7 +119,7 @@ async def join(url: str, name: str, insecure: bool):
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("origin", help="ws/wss-origin uden path")
-    parser.add_argument("loft_id")
+    parser.add_argument("krog_id")
     parser.add_argument(
         "--insecure", action="store_true", help="spring TLS-verifikation over (staging-cert)"
     )
@@ -131,7 +131,7 @@ async def main() -> int:
     )
     args = parser.parse_args()
 
-    url = f"{args.origin.rstrip('/')}/v1/ws/{args.loft_id}"
+    url = f"{args.origin.rstrip('/')}/v1/ws/{args.krog_id}"
     if args.connect_ip:
         host = args.sni or urllib.parse.urlparse(url).hostname
         pin_dns(host, args.connect_ip)
@@ -150,7 +150,7 @@ async def main() -> int:
     )
     if join_msg["participant"]["name"] != bob_self["name"]:
         raise SmokeError(f"join-navn matcher ikke: {join_msg}")
-    ok("WS join broadcastes til loftet")
+    ok("WS join broadcastes til krogen")
 
     await bob.send(
         json.dumps({"type": "media-state", "audio": True, "video": False, "screen": False})

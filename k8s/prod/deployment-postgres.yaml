@@ -1,8 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: loft-postgres
-  namespace: loft-prod
+  name: krog-postgres
+  namespace: krog-prod
 spec:
   replicas: 1
   # PVC er ReadWriteOnce — Recreate dræber den gamle pod først.
@@ -10,11 +10,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app: loft-postgres
+      app: krog-postgres
   template:
     metadata:
       labels:
-        app: loft-postgres
+        app: krog-postgres
     spec:
       containers:
         - name: postgres
@@ -23,25 +23,25 @@ spec:
             - containerPort: 5432
           env:
             - name: POSTGRES_DB
-              value: loftdb
+              value: krogdb
             - name: POSTGRES_USER
-              value: loft
+              value: krog
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: loft-secrets
+                  name: krog-secrets
                   key: postgres-password
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "loft", "-d", "loftdb"]
+              command: ["pg_isready", "-U", "krog", "-d", "krogdb"]
             initialDelaySeconds: 3
             periodSeconds: 5
           livenessProbe:
             exec:
-              command: ["pg_isready", "-U", "loft", "-d", "loftdb"]
+              command: ["pg_isready", "-U", "krog", "-d", "krogdb"]
             initialDelaySeconds: 30
             periodSeconds: 10
           resources:
@@ -54,4 +54,4 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: loft-postgres-data
+            claimName: krog-postgres-data

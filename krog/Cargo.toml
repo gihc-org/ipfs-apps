@@ -1,14 +1,14 @@
 [package]
-name = "loft"
+name = "krog"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "loft"
+name = "krog"
 path = "src/lib.rs"
 
 [[bin]]
-name = "loft"
+name = "krog"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: loft-postgres-data
-  namespace: loft-prod
+  name: krog-postgres-data
+  namespace: krog-prod
 spec:
   accessModes:
     - ReadWriteOnce

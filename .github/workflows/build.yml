@@ -1,10 +1,10 @@
-name: Build and push Loft images
+name: Build and push Krog images
 
 on:
   push:
     branches: [trunk]
-  # Testmiljøet deployer fra denne gren før M5-merge til trunk — derfor kan
-  # workflowet også startes manuelt på en vilkårlig gren.
+  # Workflowet kan også startes manuelt på en vilkårlig gren til verifikation,
+  # før ændringen er merget til trunk.
   workflow_dispatch:
 
 jobs:
@@ -27,14 +27,14 @@ jobs:
       # Rust-build er langsom — GHA-cache genbruges mellem runs.
       - uses: docker/build-push-action@v6
         with:
-          context: ./loft
-          file: ./loft/Dockerfile
+          context: ./krog
+          file: ./krog/Dockerfile
           push: true
           tags: |
-            ghcr.io/gihc-org/loft:${{ github.sha }}
-            ghcr.io/gihc-org/loft:latest
-          cache-from: type=gha,scope=loft-api
-          cache-to: type=gha,mode=max,scope=loft-api
+            ghcr.io/gihc-org/krog:${{ github.sha }}
+            ghcr.io/gihc-org/krog:latest
+          cache-from: type=gha,scope=krog-api
+          cache-to: type=gha,mode=max,scope=krog-api
 
   web:
     runs-on: ubuntu-latest
@@ -56,8 +56,8 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: |
-            ghcr.io/gihc-org/loft-web:${{ github.sha }}
-            ghcr.io/gihc-org/loft-web:latest
+            ghcr.io/gihc-org/krog-web:${{ github.sha }}
+            ghcr.io/gihc-org/krog-web:latest
 
   e2e:
     runs-on: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: loftdb
+          POSTGRES_DB: krogdb
         ports:
           - 5432:5432
         options: >-
@@ -88,7 +88,7 @@ jobs:
 
       - name: Build backend
         run: cargo build
-        working-directory: loft
+        working-directory: krog
 
       - name: Install e2e deps
         working-directory: e2e
@@ -98,15 +98,15 @@ jobs:
 
       - name: Start backend
         run: |
-          cd loft
-          DATABASE_URL=postgres://postgres:postgres@localhost:5432/loftdb \
-            PORT=8080 nohup ./target/debug/loft > /tmp/loft-api.log 2>&1 &
+          cd krog
+          DATABASE_URL=postgres://postgres:postgres@localhost:5432/krogdb \
+            PORT=8080 nohup ./target/debug/krog > /tmp/krog-api.log 2>&1 &
           for i in $(seq 1 30); do
             curl -sf http://localhost:8080/healthz && exit 0
             sleep 1
           done
           echo "Backend startede ikke" >&2
-          tail -50 /tmp/loft-api.log >&2
+          tail -50 /tmp/krog-api.log >&2
           exit 1
 
       - name: Run Playwright e2e
