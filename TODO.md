@@ -13,74 +13,93 @@ genbruges.
 
 Kopér blokken herunder som første besked til agenten:
 
-> Fortsæt arbejdet på **Krog**. M0–M5 blev færdiggjort under Loft-navnet, og
-> Krog er nu deployeret i test og prod. Start en **frisk session** frem for at
-> genoptage en gammel: de tidligere
-> sessioner er meget tunge (én sendte ~286.000 tokens pr. request og ramte
-> "idle timeout waiting for SSE"), og alt nødvendigt står i filerne herunder.
+> Fortsæt arbejdet på **Krog**. Start en **frisk session** frem for at genoptage
+> en gammel: de tidligere sessioner er meget tunge (én sendte ~286.000 tokens pr.
+> request og ramte "idle timeout waiting for SSE"), og alt nødvendigt står i
+> filerne herunder.
 >
 > Læs først `README.md`, `TODO.md` (især "Telefon-test af Android-lyd") og
 > `AGENTS.md`. ADR 0027 (`~/projects/adrs/0027-loft-link-rooms.md`) og 0028
-> (`~/projects/adrs/0028-loft-group-mesh.md`) er de gældende beslutninger; de
-> beholder `loft` i filnavnet, indtil ADR-repoet omdøbes ved cutover.
+> (`~/projects/adrs/0028-loft-group-mesh.md`) er de gældende beslutninger. De
+> beholder `loft` i filnavnene, fordi de blev accepteret før navneskiftet.
 >
-> Tilstand:
-> - Backend (`krog/`, tidligere `loft/`, oprindeligt `chat/`): Rust/Axum,
->   krate/binær `krog`.
->   `POST /v1/kroge`, `GET /v1/kroge/:id`, `DELETE /v1/kroge/:id` med
->   `X-Owner-Token`, WS `/v1/ws/:krog_id`
->   (join/roster/signal/media-state/closed), `/healthz`, TTL-cleanup.
->   Migrationer kører automatisk ved start.
-> - Frontend: `frontend/krog.html` + `frontend/rtc.js` (mesh, perfect
->   negotiation, join muted) og `frontend/audio-debug.html` til
->   telefon-diagnostik. `index.html` redirecter til krog.html.
-> - Krog-manifester: deployeret i `krog-test` og `krog-prod`. Prod er pinnet
->   til CI-SHA `b7de575ddc88…`.
-> - Legacy-aliaser: `loft.test.gihc.online` og `loft.gihc.online` betjener
->   samme Krog-frontend/API. Gamle `/loft.html?id=…`-links bevarer query og
->   redirecter til `krog.html`.
-> - TURN er flyttet til platformen: `turn.gihc.online` (namespace `coturn` i
->   `~/projects/infra`, ADR 0003), hærdet og med `--denied-peer-ip` + kvoter.
->   Appen har ingen egen coturn længere — `config.js` peger på den fælles
->   instans, og `TURN_SECRET` rendres fra `pass turn/static-auth-secret`
->   (verificeret i sync med prod-configmap'en 2026-09-16).
-> - e2e (`npm run test:test` / `npm run test:test:firefox`) kører mod det
->   deployede miljø i **både Chromium og Firefox**; de to TURN-tests kræver
->   `TURN_URL` og er derfor de eneste der springes over som standard.
+> Tilstand pr. 2026-12-03:
+> - Repoet er `ipfs-apps`, men produktet og koden hedder Krog. Backend er
+>   `krog/` (Rust/Axum, krate/binær `krog`), frontend er `krog.html` + `rtc.js`.
+>   API'et er `POST/GET/DELETE /v1/kroge` og WS `/v1/ws/:krog_id`.
+> - `krog-test` og `krog-prod` kører på k3s. Prod er pinnet til CI-SHA
+>   `b7de575ddc88…`; senere commits har ikke ændret runtime-koden, så pinnen er
+>   fortsat korrekt. Bump den ved en egentlig kodeændring.
+> - Kanoniske domæner: `krog.test.gihc.online` og `krog.gihc.online`.
+> - Legacy-aliaser: `loft.test.gihc.online` og `loft.gihc.online` betjener samme
+>   Krog-frontend/API. `/loft.html?id=…` redirecter til `krog.html` og bevarer
+>   query-strengen.
+> - Begge miljøer bruger `letsencrypt-prod`; certifikaterne udløber 2027-03-02.
+> - Loft-proddata blev kopieret før Krog-API'ets første start. Migration 0008
+>   omdøbte `lofts` til `kroge`; række, navn og ejer-nøgle blev bevaret.
+> - Gamle `loft-test`/`loft-prod`-namespaces og PVC'er er bevaret til rollback,
+>   men alle deres deployments er skaleret til 0. Slet først PVC'erne, når Krog
+>   er endeligt accepteret.
+> - De gamle ingresser blev backup'et til `/tmp/loft-{test,prod}-ingress-backup.yaml`.
+>   `/tmp` er midlertidigt; de kan genskabes fra commit `2b5904d` i
+>   `k8s/{test,prod}/ingress.yaml`. Ved rollback skal Krog-ingressen først frigive
+>   legacy-hostnavnene, så de gamle ingresser kan genoprettes uden konflikt.
+> - `frontend/config.js` i Krog-ConfigMaps har tomme `API_URL`/`WS_URL`, så
+>   frontenden bruger `location.origin`. Det er nødvendigt for, at legacy- og
+>   Krog-domænerne kan dele samme app uden CORS.
+> - TURN er platformens fælles `turn.gihc.online` (namespace `coturn` i
+>   `~/projects/infra`, ADR 0003). `TURN_SECRET` kommer fra
+>   `pass turn/static-auth-secret` og er reelt offentlig; kvoter og
+>   `--denied-peer-ip` er beskyttelsen.
 >
-> M5-oprydningen og ADR-arbejdet blev færdiggjort under Loft-navnet, og
-> Krog-rebrandet og cutoveren er gennemført herefter. De eksterne
-> ADR-filnavne omdøbes separat.
+> Verifikation fra cutoveren:
+> - Rust: 4/4 unit og 14/14 integration.
+> - Krog-test: smoke-test 19/19; Chromium 11 passed / 2 TURN skipped; Firefox
+>   og same-origin-testen bestod.
+> - Krog-prod: smoke-test 19/19; Chromium og Firefox 12/12 inklusive TURN.
+>   Same-origin-testen bestod separat på både Krog- og legacy-domænet.
 >
-> Næste opgave (kræver brugerens telefon):
-> 1. Kør **"Telefon-test af Android-lyd"** i `TODO.md`: baseline i Firefox
+> Næste opgave kræver brugerens telefon:
+> 1. Kør **"Telefon-test af Android-lyd"** nedenfor: baseline i Firefox
 >    (mikrofon slukket og tændt), derefter Chrome for Android og et
->    ledningsbaseret headset. Formålet er at afgøre, om fundet er en
->    Gecko-begrænsning eller en platformsegenskab — og dermed om afbøderingen er
->    "tal fra Chrome på Android" eller "brug kabel, eller lad telefonen være
->    lytteren". Skriv målingerne ind i TODO (dato, telefon, Android- og
->    browser-version) og opdatér README's "Lyd-routing på telefoner".
-> Adgang til k3s/pass/infra-repoet kræver brugerens godkendelse — spørg før
-> trin uden for repoet. Til k3s-arbejde skal SSH-tunnelen være åben:
-> `ssh -o ServerAliveInterval=20 -L 6443:localhost:6443 -N -f hetzner-k3s`.
+>    ledningsbaseret headset.
+> 2. Afgør om fundet er en Gecko-begrænsning eller en platformsegenskab.
+> 3. Skriv dato, telefonmodel, Android-version, browser-version og målinger ind
+>    i `TODO.md`; opdatér README's "Lyd-routing på telefoner".
+> 4. Ryd op i de ubekræftede Android-afbøderinger, så de matcher resultaterne.
+>
+> Adgang: DNS, `pass` og k3s kræver brugerens godkendelse. Kubeconfig er
+> `~/.kube/gihc.yml`, men `kubectl` er ikke nødvendigvis i PATH. I den seneste
+> session blev verificeret `kubectl` v1.36.2 brugt fra `/tmp`; hent den igen ved
+> behov. SSH-nøglen kan være krypteret; brugerens GNOME-agent fandtes på
+> `/run/user/1000/gcr/ssh`. Åbn tunnelen med:
+> `SSH_AUTH_SOCK=/run/user/1000/gcr/ssh ssh -o ServerAliveInterval=20 -L 6443:localhost:6443 -N -f hetzner-k3s`.
 >
 > Kommandoer:
 > - Unit: `cd krog && cargo test --lib`
 > - Integration: `cd krog && DATABASE_URL=postgres://postgres:postgres@localhost:5432 cargo test`
-> - E2e (backend kørende): `cd e2e && TEST_API_URL=http://localhost:8081 npx playwright test`
-> - E2e mod deployet miljø: `npm run test:test` (Chromium) og
->   `npm run test:test:firefox` (kræver `npx playwright install firefox` én gang)
-> - TURN-relay mod et miljø: `cd e2e && TURN_URL="$(~/projects/infra/scripts/turn-config.sh --url)" TURN_SECRET="$(pass turn/static-auth-secret)" BASE_URL=https://krog.test.gihc.online npx playwright test tests/turn.spec.ts`
+> - E2e lokalt: `cd e2e && TEST_API_URL=http://localhost:8081 npx playwright test`
+> - E2e mod Krog-test: `cd e2e && npm run test:test`
+> - E2e mod Krog-prod: `cd e2e && npm run test:beta`
+> - Firefox: tilføj `PW_FIREFOX=1` og `--project=firefox`.
+> - Deployet TURN-test: sæt `TURN_URL` og `TURN_SECRET` som beskrevet i
+>   `runbooks/krog-deploy.md`.
+> - Smoke-test kræver Python-pakken `websockets`; brug et midlertidigt venv,
+>   hvis den ikke er installeret globalt.
 >
-> Gotchas: `TEST_API_URL` uden `/v1`; `frontend/config.js` overskrives i k8s af
-> ConfigMap; mikrofonen starter **ikke** ved join (se "Lyd-routing på
-> telefoner"), så e2e tænder den eksplicit og en peer-forbindelse etableres
-> først når nogen deler medier; headless Playwright spiller stadig testlyd —
-> begge browsere er dæmpet i `playwright.config.ts`; `.guidelines` er et
-> soft-link til `~/projects/guidelines`, og `scripts/check.sh` springer reviewet
-> over ("fail open"), hvis `claude`-kaldet ikke kan komme på nettet.
-> Repo-navnet `ipfs-apps` er stadig fra IPFS-tiden (skal ændres uden for
-> repoet, hvis det skal skiftes).
+> Gotchas:
+> - `TEST_API_URL` sættes til origin uden `/v1`.
+> - Mikrofonen starter **ikke** ved join; "Sluk mikrofon" frigiver capture.
+> - Playwright-tests er dæmpet for at undgå testlyd på runneren.
+> - ConfigMap overskriver frontendens `config.js` i k8s.
+> - CI er pinnet til `ubuntu-24.04`, fordi Playwright 1.59.1 ikke understøtter
+>   Ubuntu 26.04.
+> - `scripts/check.sh` springer semantisk review over ("fail open"), hvis
+>   Claude-kaldet ikke kan komme på nettet.
+> - Alle nye commits skal afsluttes med
+>   `Assisted-by: Codex (deepseek-flash)`.
+> - Repo-navnet `ipfs-apps` er stadig fra IPFS-tiden og kræver en ændring uden
+>   for repoet, hvis det skal skiftes.
 
 ## Krog-rebrand
 
